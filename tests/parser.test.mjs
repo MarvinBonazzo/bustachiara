@@ -5,7 +5,10 @@ import vm from 'node:vm';
 const context = { console };
 vm.createContext(context);
 vm.runInContext(readFileSync(new URL('../src/parser.js', import.meta.url), 'utf8') + '\nthis.ParserUnderTest = Parser;', context);
+vm.runInContext(readFileSync(new URL('../src/data.js', import.meta.url), 'utf8') + '\nthis.DataUnderTest = { CCNL_DB, classificaVoce };', context);
+vm.runInContext(readFileSync(new URL('../src/checks.js', import.meta.url), 'utf8') + '\nthis.ChecksUnderTest = eseguiControlli;', context);
 const Parser = context.ParserUnderTest;
+const Data = context.DataUnderTest;
 
 function page(rows) {
   return rows.flatMap(([y, cells]) => cells.map(([x, str, width]) => ({
@@ -29,6 +32,8 @@ assert.equal(Parser.itNum('1.234'), 1234);
 const jet = Parser.parsePdfPages([page([
   [800, [[25, 'AZIENDA DIMOSTRATIVA S.R.L.'], [260, 'MESE DI RETRIBUZIONE']]],
   [786, [[260, 'GIUGNO 2026']]],
+  [770, [[258, 'GG. LAVORATI'], [335, 'ORE LAVORATE']]],
+  [758, [[270, '21'], [340, '148,75']]],
   [740, [[30, 'MARIO ESEMPIO']]],
   [728, [[30, 'COD.DIP.'], [72, 'LIVELLO'], [120, 'DESCRIZIONE QUALIFICA'], [370, 'Codice CNEL']]],
   [716, [[30, '000123 4'], [120, 'OPERAI'], [370, 'H05Y']]],
@@ -39,20 +44,26 @@ const jet = Parser.parsePdfPages([page([
   [636, [[27, '1.210,50000'], [100, '530,73000']]],
   [620, [[27, 'RETRIBUZIONE MENSILE']]],
   [608, [[27, '1.741,23']]],
+  [602, [[90, 'RETRIBUZIONE GIORNALIERA'], [166, 'RETRIBUZIONE ORARIA']]],
+  [596, [[90, '66,97038'], [166, '10,12343']]],
   [590, [[268, 'Ferie e permessi'], [372, 'RESIDUO AP.'], [411, 'MATURATI'], [445, 'GODUTI A.C.'], [480, 'GODUTI A.P.'], [530, 'TI RIMANGONO (SALDO)']]],
   [578, [[268, 'Ferie'], [346, '(ORE)'], [411, '80,50'], [445, '25,25'], [482, '28,40'], [538, '55,25']]],
   [566, [[268, 'ROL'], [346, '(ORE)'], [381, '5,50'], [411, '15,00'], [538, '20,50']]],
   [540, [[30, 'VOCE'], [52, 'DESCRIZIONE'], [265, 'Unità di Misura'], [305, 'Quantità'], [357, 'BASE'], [408, 'TRATTENUTE'], [477, 'COMPETENZE']]],
   [526, [[30, '0'], [50, 'Retribuzione ordinaria'], [264, 'GIORNI'], [306, '22,000'], [349, '66,97038'], [482, '1.473,35']]],
-  [512, [[30, '22'], [50, 'Maggiorazione turno'], [269, 'ORE'], [306, '12,500'], [352, '1,01234'], [488, '12,65']]],
+  [512, [[30, '22'], [50, 'Magg. per riposo settimanale non di domenica (10%)'], [269, 'ORE'], [306, '12,500'], [352, '1,01234'], [488, '12,65']]],
+  [505, [[30, '24'], [50, 'Magg.per festività - Pubb.Eserc. Stab.baln. (120%)'], [269, 'ORE'], [306, '12,500'], [350, '12,14812'], [485, '151,85']]],
   [498, [[30, '819'], [50, 'Rata addizionale comunale'], [237, '2026'], [419, '3,10']]],
+  [484, [[122, '1'], [136, '2'], [149, '3'], [163, '4'], [177, '5'], [191, '6'], [204, '7'], [218, '8'], [232, '9'], [245, '10'], [546, 'Totale']]],
   [470, [[30, 'Causale presenze/assenze']]],
   [450, [[39, 'Ore lavorate ordinarie'], [549, '148,75']]],
   [420, [[28, 'Contributi'], [206, 'DESCRIZIONE CONTRIBUTO'], [294, 'ALIQ.'], [320, 'IMPONIBILE'], [351, 'IMPORTO']]],
   [408, [[206, 'INPS'], [294, '9,190'], [320, '2.028,00'], [351, '186,37']]],
   [396, [[206, 'FONDO INTEGR. SALARIALE - FIS', 76], [294, '0,267'], [320, '2.028,00'], [351, '5,41']]],
-  [370, [[28, 'IRPEF'], [86, 'IMPONIBILE FISCALE'], [148, 'IRPEF LORDA']]],
-  [358, [[86, '1.702,30'], [148, '391,53']]],
+  [370, [[28, 'IRPEF'], [86, 'IMPONIBILE FISCALE'], [148, 'IRPEF LORDA'], [196, 'IRPEF + IMP. SOST.']]],
+  [358, [[86, '1.702,30'], [148, '391,53'], [196, '114,66']]],
+  [346, [[86, 'DETR. LAV.DIPENDENTE'], [125, 'U.D.']]],
+  [334, [[86, '201,44'], [125, '83,33']]],
   [320, [[468, 'TOTALE COMPETENZE']]],
   [308, [[85, 'IMPONIBILE FISCALE'], [149, 'IMPONIBILE INPS PROGR.'], [468, '2.027,95']]],
   [296, [[85, '9.870,30'], [149, '11.405,00']]],
@@ -71,12 +82,47 @@ assert.equal(jet.record.ccnl.cnel, 'H05Y');
 assert.equal(jet.record.dipendente.dataAssunzione, '01/02/2020');
 assert.equal(jet.record.voci.some(v => v.codice === '0' && v.descrizione === 'Retribuzione ordinaria'), true);
 assert.equal(jet.record.voci.some(v => /FIS/i.test(v.descrizione) && v.trattenuta === 5.41), true);
+assert.equal(jet.record.voci.some(v => v.codice === '1' && !v.descrizione), false);
+assert.equal(jet.record.voci.some(v => v.competenza === 30 && !v.descrizione), false);
 approx(jet.record.elementi.totale, 1741.23);
 approx(jet.record.orario.oreOrdinarie, 148.75);
+approx(jet.record.orario.giorniLavorati, 21);
+approx(jet.record.orario.pagaOraria, 10.12343, 0.00001);
+approx(jet.record.derivati.retribuzione.oraria, 10.12343, 0.00001);
 approx(jet.record.totali.netto, 1694);
 approx(jet.record.ratei.ferie.godutoAp, 28.4);
 approx(jet.record.tfr.fondo3112, 1210.65);
+approx(jet.record.derivati.ulterioreDetrazione, 83.33);
+approx(jet.record.derivati.ritenuteIrpef, 114.66);
 assert.equal(jet.record.meta.qualita.livello, 'alta');
+
+const fipe = Parser.trovaCcnl(jet.record, Data.CCNL_DB);
+assert.equal(fipe.id, 'pubblici-esercizi-fipe');
+assert.equal(Data.classificaVoce(jet.record.voci.find(v => v.codice === '0')).nome, 'Retribuzione ordinaria');
+assert.equal(Data.classificaVoce(jet.record.voci.find(v => v.codice === '22')).nome, 'Maggiorazione per riposo settimanale spostato');
+assert.equal(Data.classificaVoce(jet.record.voci.find(v => v.codice === '819')).nome, 'Addizionale comunale');
+assert.equal(Data.classificaVoce({ descrizione: 'INPS CONTR.CIGS L.234/2021', trattenuta: 3.25 }).nome, 'Contributo CIGS');
+assert.equal(Data.classificaVoce({ descrizione: 'Ind. turno', competenza: 50 }).nome, 'Indennità di turno');
+assert.equal(Data.classificaVoce({ descrizione: 'Permesso L.104', competenza: 80 }).nome, 'Permesso tutelato');
+assert.equal(jet.record.voci.filter(v => /identificare|senza descrizione/i.test(Data.classificaVoce(v).nome)).length, 0);
+
+const jetChecks = context.ChecksUnderTest(jet.record, fipe, []);
+const holidayCheck = jetChecks.find(finding => /Lavoro festivo/.test(finding.titolo));
+assert.equal(holidayCheck.livello, 'ok');
+assert.match(holidayCheck.titolo, /20%/);
+assert.doesNotMatch(holidayCheck.dettaglio, /SENZA maggiorazione/i);
+const holidayAccrualCheck = jetChecks.find(finding => /Maturazione ferie|Ferie esposte in ore/.test(finding.titolo));
+assert.match(holidayAccrualCheck.titolo, /ore\/anno/);
+assert.doesNotMatch(holidayAccrualCheck.titolo, /gg\/anno/);
+
+const roundedNet = Parser.quadraturaTotali({ competenze: 2027.95, trattenute: 333.92, arrotondamento: 0.41, netto: 1694 });
+assert.equal(roundedNet.ok, true);
+assert.equal(roundedNet.modalita, 'netto-arrotondato');
+const paidHolidayOnly = Parser.derivaIndice({
+  voci: [{ descrizione: "Festivita'", rifUnita: 'GIORNI', rifQta: 2, base: 66.97038, competenza: 133.94 }],
+  orario: { pagaOraria: 10.12343 },
+});
+assert.equal(paidHolidayOnly.festivo, undefined, 'una festività retribuita a giorni non è una tariffa festiva oraria');
 
 const zucchetti = Parser.parsePdfPages([
   page([
