@@ -1680,7 +1680,7 @@ function nettoPrecedente(record) {
     && periodoKey(item.periodo) < periodoKey(record.periodo)).slice(-1)[0];
   if (!previous || !record.totali || record.totali.netto == null) return null;
   const delta = record.totali.netto - previous.totali.netto;
-  return Math.abs(delta) >= .01 ? { delta, label: MESI_NOMI[previous.periodo.mese] ? MESI_NOMI[previous.periodo.mese].toLowerCase() : periodoLabel(previous.periodo) } : null;
+  return Math.abs(delta) >= .01 ? { delta, previous, label: MESI_NOMI[previous.periodo.mese] ? MESI_NOMI[previous.periodo.mese].toLowerCase() : periodoLabel(previous.periodo) } : null;
 }
 
 function testoControlloSemplice(finding) {
@@ -1741,6 +1741,49 @@ function calcolaFlussoStipendio(record) {
   };
 }
 
+/* La voce che spiega da sola la maggior parte della differenza con il mese prima.
+   Se non ce n'è una chiara si torna null: meglio tacere che indovinare. */
+function voceCheSpiegaIlCambio(record, previous, delta) {
+  const effects = busta => {
+    const result = new Map(), anno = busta.periodo && busta.periodo.anno;
+    for (const v of busta.voci || []) {
+      if (v.competenza == null && v.trattenuta == null) continue;
+      const nome = nomeSemplice(v, spiegaVoce(v, anno));
+      result.set(nome, (result.get(nome) || 0) + Number(v.competenza || 0) - Number(v.trattenuta || 0));
+    }
+    return result;
+  };
+  const now = effects(record), before = effects(previous);
+  const changes = [...new Set([...now.keys(), ...before.keys()])]
+    .map(nome => ({ nome, diff: (now.get(nome) || 0) - (before.get(nome) || 0) }))
+    .filter(change => Math.sign(change.diff) === Math.sign(delta) && Math.abs(change.diff) >= Math.abs(delta) * .6)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  return changes[0] || null;
+}
+
+/* Il mese in tre frasi: quanto è arrivato, dove è andato il resto, cosa è cambiato.
+   Se manca un dato la frase non compare. */
+function meseInTreFrasi(r, findings) {
+  const t = r.totali || {}, frasi = [];
+  const euro = value => `<b>${fmtEur(value)} €</b>`;
+  if (t.netto != null) frasi.push(`Sul conto ti sono arrivati ${euro(t.netto)}.`);
+  if (t.competenze != null && t.trattenute != null) {
+    const nomi = { contributi: 'pensione', tasse: 'tasse', altre: 'altre trattenute' };
+    const dove = calcolaFlussoStipendio(r).segments.filter(s => nomi[s.key]).map(s => nomi[s.key]);
+    const elenco = dove.length > 1 ? `${dove.slice(0, -1).join(', ')} e ${dove.at(-1)}` : dove[0];
+    frasi.push(`Avevi guadagnato ${euro(t.competenze)}: ${euro(t.trattenute)} ${elenco && elenco !== 'altre trattenute' ? `sono andati in ${elenco}` : 'ti sono stati tolti'}.`);
+  }
+  if (!frasi.length) return frasi;
+  const diff = nettoPrecedente(r);
+  if (findings.some(finding => finding.livello === 'alert')) frasi.push('Attenzione: c’è qualcosa che non torna, controlla in fondo a questa pagina.');
+  else if (diff) {
+    const causa = voceCheSpiegaIlCambio(r, diff.previous, diff.delta);
+    frasi.push(`Rispetto a ${esc(diff.label)} sono <b>${fmtEur(Math.abs(diff.delta))} € in ${diff.delta > 0 ? 'più' : 'meno'}</b>${causa ? `: la differenza maggiore è “${esc(causa.nome)}” (${causa.diff > 0 ? '+' : '−'} ${fmtEur(Math.abs(causa.diff))} €)` : ''}.`);
+  } else if (findings.some(finding => finding.livello === 'warn')) frasi.push('C’è qualcosa da controllare: lo trovi in fondo a questa pagina.');
+  else frasi.push('I controlli automatici non hanno trovato problemi.');
+  return frasi;
+}
+
 function flussoHTML(r) {
   const flow = calcolaFlussoStipendio(r);
   const lordo = r.totali.competenze != null ? Number(r.totali.competenze) : flow.totale;
@@ -1749,7 +1792,7 @@ function flussoHTML(r) {
   const minus = flow.segments.filter(s => s.key !== 'netto');
   return `<section class="card">
     <h2>Dal lordo al netto</h2>
-    <p class="lead">Hai guadagnato ${fmtEur(lordo)} €. Prima di dartelo, una parte è andata alla tua pensione e una parte in tasse: su 100 € te ne arrivano circa ${pct}.</p>
+    <p class="lead">Su 100 € guadagnati, te ne arrivano circa ${pct}.</p>
     <div class="money-bar" role="img" aria-label="${flow.segments.map(s => `${s.label} ${Math.round(s.value / flow.totale * 100)}%`).join(', ')}">${flow.segments.map(s => `<span style="width:${(s.value / flow.totale * 100).toFixed(2)}%;background:${s.color}"></span>`).join('')}</div>
     <div class="rows">
       <div class="row"><span>Hai guadagnato (lordo)</span><b>${fmtEur(lordo)} €</b></div>
@@ -1769,7 +1812,7 @@ function renderRiassunto(id) {
   const extra = extraDelMese(r);
   const ferie = saldoRateo(r, 'ferie'), permessi = saldoRateo(r, 'permessi');
   const tfr = tfrSemplice(r);
-  const diff = nettoPrecedente(r);
+  const frasi = meseInTreFrasi(r, findings);
   const tile = (title, saldo, usato) => saldo ? `<div class="tile"><span class="muted">${title}</span><b>${fmtQta(saldo.saldo)} ${saldo.unita}</b><span class="muted">ancora da usare</span>${usato ? `<span class="tile-note">Questo mese ne hai usate ${usato}</span>` : ''}</div>` : '';
   el.innerHTML = `
     ${selettorePeriodo(r, 'riassunto')}
@@ -1777,8 +1820,8 @@ function renderRiassunto(id) {
       <p class="hero-period">${esc(periodoLabel(r.periodo))}${tipoCedolino(r) !== 'ordinario' ? ` · ${esc(tipoCedolinoLabel(r))}` : ''}</p>
       <p class="hero-net">${fmtEur(r.totali.netto)} €</p>
       <p class="hero-label">ti sono arrivati sul conto</p>
-      ${diff ? `<p class="hero-diff">${diff.delta > 0 ? '▲' : '▼'} ${fmtEur(Math.abs(diff.delta))} € ${diff.delta > 0 ? 'in più' : 'in meno'} rispetto a ${esc(diff.label)}</p>` : ''}
     </section>
+    ${frasi.length ? `<section class="card tre-frasi"><h2>Il tuo mese in ${frasi.length === 3 ? '3 frasi' : 'breve'}</h2><ol>${frasi.map(f => `<li>${f}</li>`).join('')}</ol></section>` : ''}
     ${flussoHTML(r)}
     ${extra.length ? `<section class="card"><h2>In più questo mese</h2><div class="rows">${extra.map(x => `<div class="row"><span>${esc(x.title)}<small>${esc(x.sub)}</small></span><b>+ ${fmtEur(x.amount)} €</b></div>`).join('')}</div></section>` : ''}
     ${ferie || permessi ? `<section class="card"><h2>Ferie e permessi</h2><div class="tiles">

@@ -214,7 +214,9 @@ table.voci input.code { width: 64px; text-align: left; }
 .hero-period { margin: 0; color: var(--muted); font-size: 15px; font-weight: 600; }
 .hero-net { margin: 4px 0 2px; color: var(--brand); font-size: clamp(44px, 12vw, 58px); font-weight: 800; letter-spacing: -2px; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .hero-label { margin: 0; color: var(--muted); }
-.hero-diff { display: inline-block; margin: 12px 0 0; padding: 4px 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-2); font-size: 14px; font-weight: 650; }
+.tre-frasi ol { display: flex; flex-direction: column; gap: 10px; margin: 0; padding-left: 22px; }
+.tre-frasi b { white-space: nowrap; }
+.tre-frasi li::marker { color: var(--brand); font-weight: 750; }
 .lead { margin: -4px 0 14px; color: var(--muted); }
 .money-bar { display: flex; gap: 2px; height: 12px; margin-bottom: 12px; overflow: hidden; border-radius: 999px; }
 .money-bar span { display: block; min-width: 3px; }

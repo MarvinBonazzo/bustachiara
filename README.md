@@ -45,12 +45,13 @@ Gli screenshot seguenti usano esclusivamente nomi e importi inventati.
 1. Tocca o trascina un PDF, una scansione o una foto nel riquadro della Home.
 2. Scegli **Salva e analizza** per proseguire subito oppure **Controlla i dati** per vedere
    documento e campi affiancati.
-3. Il **Riassunto** mostra in una sola pagina il netto, il passaggio dal lordo al netto, le
+3. Il **Riassunto** si apre con il mese in 3 frasi, poi mostra il netto, il passaggio dal lordo al netto, le
    cose in più del mese, ferie e permessi rimasti e il TFR (anche quanto riceveresti
    lasciando l'azienda oggi). Eventuali cose da controllare sono in fondo.
-4. In **Voci** ogni sezione si apre toccandola; ogni voce mostra in parole semplici cosa
-   significa e, quando il cedolino riporta i numeri, il conto (per esempio
-   `160 ore × 10,00 € = 1.600,00 €`).
+4. In **Voci** ogni sezione si apre toccandola; ogni voce risponde a quattro domande: cos'è,
+   perché c'è, come si calcola (per esempio `160 ore × 10,00 € = 1.600,00 €`) e cosa
+   controllare, con la fonte ufficiale. Quello che l'app non ha capito bene è segnato come
+   **da verificare**, con il motivo.
 5. Dal menu **⋯** trovi diritti minimi, curiosità, il progetto e il **Backup**: fai
    periodicamente **Esporta tutto**, perché i dati non si sincronizzano da soli.
 
@@ -155,6 +156,10 @@ BustaChiara usa una regola più prudente:
 - i totali devono quadrare e nessuna riga economica deve essere inventata;
 - i casi a bassa affidabilità devono chiedere controllo, non fingere certezza;
 - ogni nuovo layout aggiunge un test, così una correzione non rompe i formati già gestiti.
+
+Un test separato verifica 265 diciture di voci, scritte a mano imitando i gestionali più
+comuni: il nome giusto deve uscire anche cambiando l'ordine delle regole, e una voce non
+riconosciuta deve essere dichiarata tale.
 
 Le fixture sono sintetiche, con dati inventati, ma riproducono anche coordinate, tabelle e
 impaginazioni multipagina studiate su documentazione pubblica. Il risultato sul corpus non

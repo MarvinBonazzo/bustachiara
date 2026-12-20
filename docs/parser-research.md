@@ -72,7 +72,9 @@ ma non devono essere archiviati come cedolini da lavoro dipendente.
    paga oraria e TFR. Le alternative vicine restano selezionabili in verifica.
 6. **Classificazione semantica e settoriale** — codici noti, sinonimi, abbreviazioni,
    somiglianza anche con refusi, moduli di settore e lato contabile stabiliscono nome e tipo
-   della voce. La descrizione originale resta sempre disponibile.
+   della voce. Ogni regola ha un peso: vince la più specifica, non la prima in elenco. Ogni
+   risultato ha una confidenza; sotto soglia la voce è "da verificare" con il motivo. La
+   descrizione originale resta sempre disponibile.
 7. **Apprendimento locale** — quando l'utente corregge una causale, la mappatura viene
    salvata nel suo browser per quel software paghe. Non è telemetria e non lascia il
    dispositivo.
