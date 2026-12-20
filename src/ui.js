@@ -245,6 +245,7 @@ function controlloUtileVoce(v, spiegazione = spiegaVoce(v)) {
   const confidence = Number(v.meta && v.meta.confidence);
   const uncertain = Number.isFinite(confidence) && confidence < .7;
   const calculation = Parser.calcoloVoce(v);
+  if (v.meta && v.meta.altraLettura != null) return `Due letture della foto non sono d’accordo: ${fmtEur(importoVoce(v))} € o ${fmtEur(v.meta.altraLettura)} €. Confronta con il documento.`;
   if (calculation && !calculation.ok) return 'Il calcolo base × quantità non coincide con l’importo: confronta questa riga col documento.';
   if (spiegazione.daVerificare && spiegazione.motivo) return spiegazione.motivo;
   if (uncertain) return spiegazione.controlla || 'La lettura di questa riga non è abbastanza sicura: confronta nome e importo col documento.';
@@ -990,6 +991,33 @@ function scoreEstrazione(r) {
   return s;
 }
 const CAMPI_SCALARI = ['periodo', 'azienda.nome', 'azienda.cf', 'dipendente.nome', 'dipendente.cf', 'dipendente.livello', 'dipendente.qualifica', 'dipendente.dataAssunzione', 'ccnl.cnel', 'ccnl.descrizione', 'elementi.pagaBase', 'elementi.superminimo', 'elementi.contingenza', 'elementi.totale', 'orario.oreOrdinarie', 'orario.giorniLavorati', 'orario.pagaOraria', 'orario.pagaGiornaliera', 'totali.competenze', 'totali.trattenute', 'totali.arrotondamento', 'totali.netto', 'tfr.retribUtile', 'tfr.quotaMese', 'tfr.fondo3112', 'tfr.quotaAnno', 'tfr.rivalutazione', 'tfr.aFondi', 'progressivi.impInps', 'progressivi.impIrpef', 'progressivi.irpefPagata', 'ratei.ferie', 'ratei.permessi'];
+/* Due letture possono chiamare la stessa riga in modo un po' diverso: una lettera storta
+   o la percentuale persa ("Straordinario 25%" / "Straordinario") non fanno due righe. */
+function stessoNome(left, right) {
+  // Scambi tipici delle foto: 0/O, 1/I/L, "ri" letto "n", "rn" letto "m".
+  const letters = voice => aliasKey(voice.descrizione).replace(/(?<=[A-Z])0|0(?=[A-Z])/g, 'O').replace(/(?<=[A-Z])1|1(?=[A-Z])|L/g, 'I')
+    .replace(/RN/g, 'M').replace(/RI/g, 'N').replace(/[\d%]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const a = letters(left), b = letters(right);
+  if (a === b) return true;
+  const limit = Math.floor(Math.max(a.length, b.length) * .16);
+  if (!limit || Math.abs(a.length - b.length) > limit) return false;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    previous = row;
+  }
+  return previous[b.length] <= limit;
+}
+const importoVoce = voice => Number(voice.competenza ?? voice.trattenuta);
+const stessoImporto = (left, right) => Math.abs(importoVoce(left) - importoVoce(right)) < .01;
+const percentualeNome = voice => (String(voice.descrizione || '').match(/(\d+(?:[.,]\d+)?)\s*%/) || [])[1];
+/* Stesso nome e stesso lato ma cifra diversa: è la stessa riga letta male da qualcuno,
+   a meno che le percentuali scritte nel nome dicano che sono due righe. */
+function stessaRigaAltraCifra(left, right) {
+  const a = percentualeNome(left), b = percentualeNome(right);
+  return (left.trattenuta != null) === (right.trattenuta != null) && !(a && b && a !== b) && stessoNome(left, right);
+}
 function unisciEstrazioni(a, b) {
   const [base, altro] = scoreEstrazione(a.record) >= scoreEstrazione(b.record) ? [a, b] : [b, a];
   for (const p of CAMPI_SCALARI) {
@@ -1004,11 +1032,14 @@ function unisciEstrazioni(a, b) {
       }
     }
   }
-  for (const voice of altro.record.voci || []) {
-    const amount = voice.competenza ?? voice.trattenuta;
-    const duplicate = base.record.voci.some(existing => aliasKey(existing.descrizione) === aliasKey(voice.descrizione)
-      && (existing.competenza ?? existing.trattenuta) === amount);
-    if (!duplicate) base.record.voci.push(voice);
+  const presenti = base.record.voci.slice(), altre = altro.record.voci || [];
+  const uguale = (left, right) => stessoNome(left, right) && stessoImporto(left, right);
+  const libere = presenti.filter(voice => !altre.some(other => uguale(voice, other)));
+  for (const voice of altre) {
+    if (presenti.some(existing => uguale(existing, voice))) continue;
+    const pair = libere.findIndex(existing => stessaRigaAltraCifra(existing, voice));
+    if (pair >= 0) libere.splice(pair, 1); // cifra diversa: se ne occupa il confronto fra le letture
+    else base.record.voci.push(voice);
   }
   base.record.derivati = Parser.derivaIndice(base.record);
   base.record.meta.fonte = 'ocr';
@@ -1059,12 +1090,25 @@ function unisciEstrazioniMultiple(extractions) {
       result.record.meta.fields[path] = Object.assign({}, current, { confidence: Math.min(Number(current.confidence) || .62, .62), conflictingReads: ranked.length });
     }
   }
-  for (const voice of result.record.voci || []) {
-    const amount = voice.competenza ?? voice.trattenuta;
-    const readers = votes.filter(record => (record.voci || []).some(candidate => aliasKey(candidate.descrizione) === aliasKey(voice.descrizione)
-      && Math.abs(Number(candidate.competenza ?? candidate.trattenuta) - Number(amount)) < .01)).length;
-    voice.meta = Object.assign({}, voice.meta, { consensusReaders: readers, confidence: Math.max(Number(voice.meta && voice.meta.confidence) || 0, readers >= 2 ? .9 : .58) });
-  }
+  const righe = result.record.voci || [];
+  const lettori = (voice, cifra = voice) => votes.filter(record => (record.voci || []).some(candidate => stessoNome(candidate, voice) && stessoImporto(candidate, cifra))).length;
+  righe.forEach((voice, index) => {
+    // Le altre cifre lette per questa riga, tolte quelle che appartengono a una riga gemella.
+    const alternative = votes.flatMap(record => record.voci || []).filter(candidate => !stessoImporto(candidate, voice)
+      && stessaRigaAltraCifra(candidate, voice) && !righe.some(other => other !== voice && stessoNome(other, candidate) && stessoImporto(other, candidate)));
+    // Vale di più la cifra letta da più lettori e quella per cui il conto della riga torna.
+    const peso = candidate => lettori(voice, candidate) + (candidate.base != null && candidate.rifQta != null && stessoImporto(candidate, { competenza: candidate.base * candidate.rifQta }) ? 1.5 : 0);
+    const migliore = alternative.sort((left, right) => peso(right) - peso(left))[0];
+    let scelta = voice, dubbio = null;
+    if (migliore) {
+      if (peso(migliore) > peso(voice)) scelta = righe[index] = Object.assign({}, migliore, { descrizione: voice.descrizione });
+      if (peso(migliore) === peso(voice)) dubbio = importoVoce(migliore);
+    }
+    const readers = lettori(scelta);
+    const confidence = Math.max(Number(scelta.meta && scelta.meta.confidence) || 0, readers >= 2 ? .9 : .58);
+    scelta.meta = Object.assign({}, scelta.meta, { consensusReaders: readers, confidence: dubbio == null ? confidence : Math.min(.6, confidence) });
+    if (dubbio != null) scelta.meta.altraLettura = dubbio;
+  });
   Parser.ripulisciRecord(result.record);
   result.record.meta.consensusConflicts = conflicts;
   result.record.meta.recognition = {
@@ -1597,7 +1641,7 @@ function calcoloVoceParti(v, record) {
   const c = Parser.calcoloVoce(v);
   if (!c || !c.ok) return null;
   const q = Number(v.rifQta), b = Number(v.base);
-  if (v.rifUnita === '%') return [{ v: `${fmtEur(b)} €`, l: 'stipendio lordo' }, { op: '×' }, { v: `${fmtQta(q)}%`, l: 'percentuale' }, { op: '=' }, risultato(c.amount)];
+  if (c.percentuale) return [{ v: `${fmtEur(b)} €`, l: 'stipendio lordo' }, { op: '×' }, { v: `${fmtQta(q)}%`, l: 'percentuale' }, { op: '=' }, risultato(c.amount)];
   if (isOre(v.rifUnita) || isGiorni(v.rifUnita)) {
     return [{ v: `${fmtQta(q)} ${unitaTempo(v.rifUnita, q)}`, l: 'quante' }, { op: '×' }, { v: `${fmtEur(b)} €`, l: `${/^Extra/.test(nomeSemplice(v)) ? 'extra' : 'paga'} ${isOre(v.rifUnita) ? 'all’ora' : 'al giorno'}` }, { op: '=' }, risultato(c.amount)];
   }

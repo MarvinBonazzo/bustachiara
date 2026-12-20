@@ -882,12 +882,15 @@ function calcoloVoce(voce) {
   if (!voce || (voce.meta && voce.meta.nonMultiplicative)) return null;
   const amount = voce.competenza ?? voce.trattenuta;
   if (voce.base == null || voce.rifQta == null || amount == null) return null;
-  const expected = Math.abs(Number(voce.base) * Number(voce.rifQta) * (voce.rifUnita === '%' ? .01 : 1));
-  const actual = Math.abs(Number(amount));
+  const product = Math.abs(Number(voce.base) * Number(voce.rifQta)), actual = Math.abs(Number(amount));
+  // Molti cedolini non scrivono "%": senza unità, se il conto torna al centesimo solo
+  // come percentuale (1.750,00 × 9,19 = 160,83), allora è una percentuale.
+  const percentuale = voce.rifUnita === '%' || (!voce.rifUnita && Math.abs(product - actual) > 1 && Math.abs(product * .01 - actual) <= .02);
+  const expected = percentuale ? product * .01 : product;
   if (!Number.isFinite(expected) || !Number.isFinite(actual)) return null;
   const delta = Math.abs(expected - actual);
   const tolerance = Math.max(0.08, actual * 0.02);
-  return { expected, amount: actual, delta, tolerance, ok: delta <= tolerance };
+  return { expected, amount: actual, delta, tolerance, percentuale, ok: delta <= tolerance };
 }
 
 function parseTableRow(line, heads) {
@@ -1344,8 +1347,8 @@ function extractLabeledFinancialLines(rec, allLines) {
         .map(cell => ({ x: cellCenter(cell), value: itNum(cell.str), raw: normalizzaTesto(cell.str) }))
         .filter(item => item.value != null);
       if (!values.length) continue;
-      // Senza tabella un importo si riconosce dai centesimi: anni, codici e livelli non li hanno.
-      if (!hasTable && !/[.,]\d{2}\)?\s*€?$/.test(values[values.length - 1].raw)) continue;
+      // Un importo si riconosce dai centesimi: anni, codici e livelli non li hanno.
+      if (!/[.,]\d{2}\)?\s*€?$/.test(values[values.length - 1].raw)) continue;
       const firstNumberX = Math.min(...values.map(item => item.x));
       let description = normalizzaTesto(line.cells
         .filter(cell => (itNum(cell.str) == null || is730(cell)) && cellCenter(cell) < firstNumberX && !UNIT_RE.test(normalizzaTesto(cell.str)))
@@ -2145,6 +2148,9 @@ function parseFreeText(text) {
     if (numbers.length === 1 && /^(?:ORE|GIORNI|GG)\b/.test(plain(description))) continue;
     if (side.lato === 'dato' && !/IMPONIBILE|\bLORD|DETRAZION/.test(plain(description))) continue;
     const amountText = matches[matches.length - 1].trim();
+    // "DIPENDENTE … Livello 4": un numero senza centesimi accanto a un nome che non
+    // riconosciamo è un livello o un codice, non una somma di denaro.
+    if (!side.lato && !/[.,]\d{2}$/.test(amountText)) continue;
     if (side.lato && numbers.length === 1 && isReferenceYear(numbers[0]) && !/[.,]/.test(amountText)) continue;
     const voice = { codice: code, descrizione: description.slice(0, 100), base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null };
     if (numbers.length >= 2) voice.base = numbers[0];

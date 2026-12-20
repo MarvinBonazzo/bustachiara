@@ -57,6 +57,11 @@ for (const question of ['Cos’è', 'Perché c’è', 'Come si calcola', 'Cosa c
 assert.match(html, /160 ore[\s\S]*10,00 €[\s\S]*1\.600,00 €/);
 assert.match(html, /1\.600,00 €[\s\S]*9,19%[\s\S]*147,04 €/);
 assert.match(html, /Verifica su:/);
+// Molti cedolini non scrivono il simbolo %: se il conto torna solo come percentuale, è una percentuale.
+const noSymbol = { codice: '', descrizione: 'Contributo IVS', base: 1750, rifQta: 9.19, rifUnita: '', trattenuta: 160.83 };
+assert.equal(Parser.calcoloVoce(noSymbol).ok, true, 'falso allarme sulla percentuale senza simbolo');
+assert.match(vociHTML({ periodo: { mese: 5, anno: 2026 }, voci: [noSymbol], totali: {}, tfr: {}, ratei: {}, derivati: {} }), /1\.750,00 €[\s\S]*9,19%[\s\S]*160,83 €/);
+assert.equal(Parser.calcoloVoce({ ...noSymbol, trattenuta: 190 }).ok, false, 'un conto che non torna va ancora segnalato');
 assert.doesNotMatch(html, /\{\{|undefined|Perché compare:/);
 
 console.log(`OK — ${entries.length} voci rispondono a quattro domande, tutte con fonte ufficiale`);
