@@ -1,7 +1,7 @@
 /* BustaChiara — service worker: l'app funziona anche offline.
    Le impronte in fondo ai nomi le scrive `node build.mjs`: cambiano da sole
    quando cambia il contenuto, non vanno modificate a mano. */
-const CACHE = 'bustachiara-v19-b193f115';
+const CACHE = 'bustachiara-v19-12c4d7b1';
 const OCR_CACHE = 'bustachiara-ocr-894299ab';
 const ASSETS = [
   './',

@@ -72,5 +72,6 @@ assert.match(future, /Verifica su:/);
 const doubtful = vociHTML({ voci: [{ descrizione: 'Zeta speciale', competenza: 40 }, { descrizione: 'Straordinario', competenza: 60 }], totali: {}, tfr: {}, ratei: {} });
 assert.equal((doubtful.match(/class="da-verificare"/g) || []).length, 1);
 assert.match(doubtful, /Nome non riconosciuto/);
+assert.match(doubtful, /voce-name">Zeta speciale/, 'una voce sconosciuta mostra il suo nome vero');
 
 console.log(`OK — schermata Voci: ${checked} importi, nessuno nascosto`);

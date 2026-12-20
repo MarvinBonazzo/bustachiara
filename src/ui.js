@@ -1545,6 +1545,7 @@ function unitaTempo(unit, value) {
 
 /* Nome comprensibile a chiunque; se non lo riconosco resta quello della base dati. */
 function nomeSemplice(v, s = spiegaVoce(v)) {
+  if (s.sconosciuta && v.descrizione) return v.descrizione; // meglio il nome vero di un'etichetta vaga
   // Il dizionario ha già deciso: qui si adatta solo l'unità di misura.
   if (s.peso != null || s.semplice) {
     if (s.nome === 'Retribuzione ordinaria') return isOre(v.rifUnita) ? 'Ore lavorate' : isGiorni(v.rifUnita) ? 'Giorni lavorati' : 'Stipendio del mese';
@@ -1598,7 +1599,7 @@ function calcoloVoceParti(v, record) {
   const q = Number(v.rifQta), b = Number(v.base);
   if (v.rifUnita === '%') return [{ v: `${fmtEur(b)} €`, l: 'stipendio lordo' }, { op: '×' }, { v: `${fmtQta(q)}%`, l: 'percentuale' }, { op: '=' }, risultato(c.amount)];
   if (isOre(v.rifUnita) || isGiorni(v.rifUnita)) {
-    return [{ v: `${fmtQta(q)} ${unitaTempo(v.rifUnita, q)}`, l: 'quante' }, { op: '×' }, { v: `${fmtEur(b)} €`, l: isOre(v.rifUnita) ? 'paga all’ora' : 'paga al giorno' }, { op: '=' }, risultato(c.amount)];
+    return [{ v: `${fmtQta(q)} ${unitaTempo(v.rifUnita, q)}`, l: 'quante' }, { op: '×' }, { v: `${fmtEur(b)} €`, l: `${/^Extra/.test(nomeSemplice(v)) ? 'extra' : 'paga'} ${isOre(v.rifUnita) ? 'all’ora' : 'al giorno'}` }, { op: '=' }, risultato(c.amount)];
   }
   return [{ v: fmtQta(q), l: 'quantità' }, { op: '×' }, { v: `${fmtEur(b)} €`, l: 'ognuna' }, { op: '=' }, risultato(c.amount)];
 }
@@ -1802,14 +1803,21 @@ function fontiVoceHTML(s, anno) {
   const nota = !s.annoRegole ? ''
     : anno && s.annoRegole !== anno ? `I limiti citati sono quelli del ${s.annoRegole}: le regole ${anno} non sono ancora nell’app.`
       : `I limiti citati sono quelli del ${s.annoRegole}.`;
-  return (nota ? `<p class="fonti-line">${nota}</p>` : '') + fontiHTML(s.fonti);
+  return (nota ? `<p class="fonti-line">${nota}</p>` : '') + fontiHTML([...new Set([...(s.fonti || []), ...(s.fontiAnno || []), ...(s.avviso ? [s.avviso.fonte] : [])])]);
 }
 
-function vociHTML(r) {
+/* Cos'è, perché c'è, come si calcola (con i numeri veri della riga), cosa controllare. */
+function quattroDomandeHTML(s, conto = '') {
+  const frase = text => { const t = String(text || '').trim(); return esc(t.charAt(0).toUpperCase() + t.slice(1)); };
+  const righe = [['Cos’è', frase(s.cosaBreve)], ['Perché c’è', frase(s.perche)], ['Come si calcola', `${frase(s.calcolo)}${conto}`], ['Cosa controllare', frase(s.controlla)]];
+  return `<dl class="domande">${righe.map(([domanda, risposta]) => `<div><dt>${domanda}</dt><dd>${risposta}</dd></div>`).join('')}</dl>`;
+}
+
+function vociHTML(r, ccnl = null) {
+  const settore = settoreNota(ccnl, r.meta && r.meta.settore);
   const anno = r.periodo && r.periodo.anno;
   const entries = (r.voci || []).map((v, i) => ({ v, i, s: spiegaVoce(v, anno) }));
   const voceHTML = ({ v, i, s }, togli) => {
-    const expl = spiegazioneCompletaVoce(v, s).replace(/\s*Perché compare:[\s\S]*$/i, '').replace(/\s*Scalano dal saldo[^.]*\./i, '');
     const calc = calcoloVoceParti(v, r);
     const left = rimanenteVoce(v, r);
     const check = controlloUtileVoce(v, s);
@@ -1817,12 +1825,12 @@ function vociHTML(r) {
     return `<details class="voce">
       <summary><span class="voce-name">${esc(nomeSemplice(v, s))}${check ? ' <span class="da-verificare">da verificare</span>' : ''}</span><span class="voce-amount">${amount != null ? importoFirmato(amount, togli) : ''}</span></summary>
       <div class="voce-body">
-        <p>${esc(expl)}</p>
-        ${calcoloHTML(calc)}
+        ${check ? `<button type="button" class="voce-check" data-edit-voice="${i}">${esc(check)} <span>Correggi</span></button>` : ''}
+        ${quattroDomandeHTML(s, calcoloHTML(calc))}
         ${left ? `<p class="voce-left">${esc(left)}</p>` : ''}
+        ${s.avviso && settore && s.avviso[settore] ? `<p class="voce-avviso"><b>Vale per te nel ${anno}?</b> ${esc(s.avviso[settore])}</p>` : ''}
         ${fontiVoceHTML(s, anno)}
         <p class="voce-orig">Sul cedolino: “${esc(v.descrizione || s.nome)}”${v.codice ? ` · codice ${esc(v.codice)}` : ''}</p>
-        ${check ? `<button type="button" class="voce-check" data-edit-voice="${i}">${esc(check)} <span>Correggi</span></button>` : ''}
       </div>
     </details>`;
   };
@@ -1864,7 +1872,7 @@ function renderDettaglioCompleto(el, r, ccnl) {
     <p class="muted">Tocca una sezione per aprirla, poi una voce per vedere come è calcolata.</p>
   </div>
   <div class="card accordion">
-    ${vociHTML(r)}
+    ${vociHTML(r, ccnl)}
     <details class="gruppo" data-gruppo="contratto">
       <summary><span class="gruppo-title"><b>Il tuo contratto</b><small>${esc(contratto)}${r.dipendente.livello ? ` · livello ${esc(r.dipendente.livello)}` : ''}</small></span></summary>
       <div class="gruppo-body"><div class="rows">

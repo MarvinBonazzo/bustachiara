@@ -8,7 +8,7 @@ const context = vm.createContext({ console });
 for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data', 'checks']) {
   vm.runInContext(readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8'), context);
 }
-vm.runInContext('this.D = { FISCO, FONTI, VOCI_CODICI, VOCI_PATTERN, LEGGE, CONSIGLI, GLOSSARIO, classificaVoce, annoRegole, testoAnno, eseguiControlli };', context);
+vm.runInContext('this.D = { FISCO, FONTI, VOCI_CODICI, VOCI_PATTERN, LEGGE, CONSIGLI, GLOSSARIO, classificaVoce, annoRegole, testoAnno, settoreNota, eseguiControlli };', context);
 const D = context.D;
 const years = Object.keys(D.FISCO).map(Number);
 
@@ -43,9 +43,12 @@ assert.match(bonus(2025), /5%/); assert.match(bonus(2025), /3\.000 €/);
 assert.match(bonus(2026), /1%/); assert.match(bonus(2026), /5\.000 €/);
 
 // Novità 2026 verificate sulla Gazzetta Ufficiale e sul sito del Ministero del Lavoro.
-const night = D.classificaVoce({ descrizione: 'Lavoro notturno', competenza: 100 }, 2026).cosa;
-assert.match(night, /15%/); assert.match(night, /1\.500 €/); assert.match(night, /40\.000 €/);
-assert.doesNotMatch(D.classificaVoce({ descrizione: 'Lavoro notturno', competenza: 100 }, 2025).cosa, /15%/);
+const night = year => D.classificaVoce({ descrizione: 'Lavoro notturno', competenza: 100 }, year);
+for (const part of ['generale', 'turismo']) { assert.match(night(2026).avviso[part], /15%/); assert.match(night(2026).avviso[part], /40\.000 €/); }
+assert.match(night(2026).avviso.generale, /1\.500 €/); assert.match(night(2026).avviso.turismo, /30 settembre 2026/);
+for (const year of [2025, 2027]) assert.equal(night(year).avviso, null, `l’agevolazione 2026 non va promessa per il ${year}`);
+assert.equal(D.settoreNota({ id: 'turismo-confcommercio' }), 'turismo'); assert.equal(D.settoreNota({ nome: 'Metalmeccanici' }), 'generale');
+assert.equal(D.settoreNota(null, 'pubblico-noipa'), null, 'il pubblico impiego è escluso');
 const holidays = D.LEGGE.find(item => item.id === 'festivita').testo;
 assert.match(holidays, /12 festività/); assert.match(holidays, /4\/10/);
 const advice = JSON.stringify(D.CONSIGLI);
@@ -64,6 +67,10 @@ const check = derivati => D.eseguiControlli({ periodo: { anno: 2026, mese: 5 }, 
 assert.equal(check({ ivs: { imponibile: 1000, importo: 58.4, perc: 5.84 } }).some(item => /insolita/.test(item.titolo)), false);
 assert.equal(check({ ivs: { imponibile: 1000, importo: 71.2, perc: 7.12 } }).some(item => /insolita/.test(item.titolo)), true);
 for (const perc of [0.1, 0.167, 0.267]) assert.equal(check({ fis: { perc } }).find(item => /FIS/.test(item.titolo)).livello, 'ok', `FIS ${perc}`);
+
+// Senza il dato delle ferie maturate non si accusa nessuno.
+const noAccrual = D.eseguiControlli({ periodo: { anno: 2026, mese: 5 }, voci: [], totali: {}, derivati: {}, ratei: { ferie: { saldo: 11, unita: 'GG' }, permessi: { saldo: 30 } } }, { nome: 'X', ferie: { giorni: 26 }, rol: { ore: 72 } }, []);
+assert.equal(noAccrual.some(item => /maturan|Maturazione|—/.test(item.titolo)), false, JSON.stringify(noAccrual.map(item => item.titolo)));
 
 // I numeri annuali non vanno più scritti a mano nei testi delle voci.
 const raw = JSON.stringify([...Object.values(D.VOCI_CODICI), ...D.VOCI_PATTERN].map(item => [item.cosa, item.controlla]));

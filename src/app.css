@@ -196,7 +196,6 @@ table.voci input.code { width: 64px; text-align: left; }
 .lvchip.info { background: var(--info); color: #fff; }
 .lvchip.warn { background: var(--warn); color: #fff; }
 .lvchip.alert { background: var(--alert); color: #fff; }
-.fonti-line { margin-top: 5px; font-size: 12px; }
 
 
 /* ============ Home: solo il caricamento ============ */
@@ -288,9 +287,15 @@ table.voci input.code { width: 64px; text-align: left; }
 .voce-body { display: flex; flex-direction: column; gap: 12px; margin: 0 12px 14px; padding: 16px; border-radius: 14px; background: var(--bg); }
 .voce-body p { margin: 0; font-size: 16px; }
 .voce-left { padding: 10px 12px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-2); font-weight: 650; }
-.voce-body .voce-orig { color: var(--muted); font-size: 13.5px; }
+.voce-body .fonti-line, .voce-body .voce-orig { color: var(--muted); font-size: 13.5px; }
 .voce-check { width: 100%; padding: 10px 12px; border: 1px solid #f0d9a6; border-radius: 10px; background: var(--warn-bg); color: #6b3f00; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 .voce-check span { float: right; color: var(--brand); font-weight: 750; }
+.domande { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.domande dt { color: var(--muted); font-size: 13.5px; font-weight: 650; }
+.domande dd { margin: 1px 0 0; font-size: 16px; }
+.domande .calc { margin-top: 8px; }
+.voce-body .voce-avviso { padding: 10px 12px; border-radius: 10px; background: var(--info-bg); font-size: 14.5px; }
+.fonti-line { font-size: 13.5px; color: var(--muted); }
 .calc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .calc-box { display: inline-flex; flex-direction: column; align-items: center; padding: 6px 10px; border: 1px solid var(--sep); border-radius: 10px; background: var(--card); text-align: center; }
 .calc-box b { font-size: 18px; font-variant-numeric: tabular-nums; }

@@ -157,7 +157,7 @@ function eseguiControlli(rec, ccnl, storico = []) {
   }
 
   /* --- 13. Ferie e permessi --- */
-  if (ccnl && rec.ratei && rec.ratei.ferie && mese) {
+  if (ccnl && rec.ratei && rec.ratei.ferie && rec.ratei.ferie.maturato != null && mese) {
     const rate = rec.ratei.ferie.maturato / mese * 12;
     const attesiGiorni = ccnl.ferie ? ccnl.ferie.giorni : 20;
     const inOre = /^(?:ORE|ORA|H)$/i.test(rec.ratei.ferie.unita || '');
@@ -186,7 +186,7 @@ function eseguiControlli(rec, ccnl, storico = []) {
       if (rec.ratei.ferie.saldo > attesiGiorni * 1.5) add('info', 'Ferie', `Hai ${fmtEur(rec.ratei.ferie.saldo, 1)} giorni di ferie accumulati`, 'Oltre una annualità e mezza di residuo: le ferie servono a riposare e per legge 2 settimane l’anno vanno godute. Pianificale.', null, ['normattiva']);
     }
   }
-  if (ccnl && rec.ratei && rec.ratei.permessi && mese && ccnl.rol && ccnl.rol.ore) {
+  if (ccnl && rec.ratei && rec.ratei.permessi && rec.ratei.permessi.maturato != null && mese && ccnl.rol && ccnl.rol.ore) {
     const rate = rec.ratei.permessi.maturato / mese * 12;
     const attesi = ccnl.rol.ore + (ccnl.exFest && ccnl.exFest.ore ? ccnl.exFest.ore : 0);
     const soloRol = ccnl.rol.ore;
