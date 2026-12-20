@@ -44,6 +44,7 @@ function build(out) {
   mkdirSync(join(out, 'ocr'), { recursive: true });
   writeFileSync(join(out, 'index.html'), html);
   for (const file of OCR_FILES) copyFileSync(vend(file), join(out, 'ocr', file));
+  copyFileSync(src('ai-ocr.js'), join(out, 'ai-worker.js')); // terza lettura, fuori dallo schermo
 
   // Le versioni delle cache nascono dal contenuto: ogni modifica raggiunge chi ha
   // già installato l'app, mentre il lettore di foto si riscarica solo se cambia davvero.

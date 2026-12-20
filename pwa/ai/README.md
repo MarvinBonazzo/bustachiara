@@ -1,9 +1,9 @@
 # OCR locale opzionale
 
-Questa cartella contiene il secondo motore OCR di BustaChiara. Gli asset sono
-serviti esclusivamente dallo stesso dominio della PWA, vengono richiesti solo
-quando le due letture Tesseract restano poco affidabili e sono poi conservati
-dalla cache del service worker. Nessun documento o testo viene inviato a un
+Questa cartella contiene il motore della terza lettura di BustaChiara. Gli asset sono
+serviti esclusivamente dallo stesso dominio della PWA, vengono richiesti alla prima
+foto o scansione (circa 16 MB) e sono poi conservati dalla cache del service worker.
+I calcoli avvengono in un Web Worker, per non bloccare lo schermo. Nessun documento o testo viene inviato a un
 servizio esterno.
 
 ## Provenienza

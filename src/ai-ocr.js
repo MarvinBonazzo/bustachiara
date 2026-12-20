@@ -1,5 +1,9 @@
 /*
- * Secondo OCR locale, caricato solo quando Tesseract resta poco affidabile.
+ * Terza lettura di foto e scansioni, con un motore diverso da Tesseract.
+ *
+ * Lo stesso file serve due volte: dentro la pagina coordina il lavoro, dentro un
+ * Web Worker (ai-worker.js, copiato dalla build) esegue i calcoli pesanti, così lo
+ * schermo non si blocca. Senza worker la lettura avviene nella pagina, come ripiego.
  *
  * PP-OCRv5 e ONNX Runtime vengono richiesti esclusivamente da ./ai/ sullo stesso
  * dominio della PWA. Nessuna immagine, parola o metadato viene inviato in rete.
@@ -11,6 +15,7 @@ const AiOcr = (() => {
 
   const FILES = Object.freeze({
     runtime: 'ort.wasm.min.js',
+    engine: 'ort-wasm-simd-threaded.wasm',
     detector: 'ppocrv5-mobile-det.onnx',
     recognizer: 'ppocrv5-latin-rec.onnx',
     characters: 'ppocrv5-latin-chars.json',
@@ -21,9 +26,13 @@ const AiOcr = (() => {
   // Un cedolino fitto può superare 200 celle testuali; il limite protegge da
   // immagini patologiche senza troncare i layout reali osservati nei test.
   const MAX_TEXT_BOXES = 260;
+  // Byte non compressi da scaricare la prima volta: servono per una percentuale vera.
+  const DOWNLOAD_BYTES = 13479978 + 4766440 + 8037111;
+  const IN_WORKER = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
   const state = { initPromise: null, detector: null, recognizer: null, characters: null, disabled: false };
 
   function assetBase() {
+    if (IN_WORKER) return new URL('./ai/', self.location.href).href;
     if (typeof document === 'undefined' || !document.baseURI) throw new Error('documento non disponibile');
     return new URL('./ai/', document.baseURI).href;
   }
@@ -31,6 +40,9 @@ const AiOcr = (() => {
   function assetUrl(name) { return new URL(name, assetBase()).href; }
 
   function appendLocalScript(url) {
+    if (IN_WORKER) return new Promise((resolve, reject) => {
+      try { importScripts(url); resolve(); } catch (_) { reject(new Error('runtime OCR locale non disponibile')); }
+    });
     return new Promise((resolve, reject) => {
       const existing = [...document.scripts].find(script => script.src === url);
       if (existing) {
@@ -49,7 +61,24 @@ const AiOcr = (() => {
     });
   }
 
-  async function initialize() {
+  async function download(name, onBytes) {
+    const response = await fetch(assetUrl(name), { credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`modello OCR non disponibile (${response.status})`);
+    if (!response.body || !response.body.getReader) { const all = new Uint8Array(await response.arrayBuffer()); onBytes(all.length); return all; }
+    const reader = response.body.getReader(), chunks = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); size += value.length; onBytes(value.length);
+    }
+    const result = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; }
+    return result;
+  }
+
+  async function initialize(status) {
     if (state.detector && state.recognizer && state.characters) return state;
     if (state.disabled) throw new Error('OCR locale disattivato per questa sessione');
     if (!state.initPromise) state.initPromise = (async () => {
@@ -66,9 +95,19 @@ const AiOcr = (() => {
       const characters = await charsResponse.json();
       if (!Array.isArray(characters) || characters.length !== 836) throw new Error('alfabeto OCR non valido');
 
+      let received = 0;
+      const onBytes = bytes => {
+        received += bytes;
+        const part = Math.min(1, received / DOWNLOAD_BYTES);
+        status && status(`preparo la terza lettura (${Math.round(part * 100)}%)…`, part * .4);
+      };
+      const [engine, detectorModel, recognizerModel] = await Promise.all([
+        download(FILES.engine, onBytes), download(FILES.detector, onBytes), download(FILES.recognizer, onBytes),
+      ]);
+      ort.env.wasm.wasmBinary = engine.buffer;
       const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-      const detector = await ort.InferenceSession.create(assetUrl(FILES.detector), options);
-      const recognizer = await ort.InferenceSession.create(assetUrl(FILES.recognizer), options);
+      const detector = await ort.InferenceSession.create(detectorModel, options);
+      const recognizer = await ort.InferenceSession.create(recognizerModel, options);
       state.detector = detector;
       state.recognizer = recognizer;
       state.characters = characters;
@@ -307,7 +346,7 @@ const AiOcr = (() => {
           if (decoded.text && decoded.confidence >= 0.42) words.push(...splitRecognizedLine(decoded.text, entry.box, decoded.confidence));
         });
         completed += batch.length;
-        status && status('secondo motore locale: riconosco le righe…', completed / Math.max(1, boxes.length));
+        status && status('terza lettura: controllo le righe…', .45 + .55 * completed / Math.max(1, boxes.length));
       }
     }
     return words;
@@ -369,9 +408,9 @@ const AiOcr = (() => {
     });
   }
 
-  async function recognize(source, status) {
-    const engine = await initialize();
-    status && status('secondo motore locale: individuo le righe…', 0.02);
+  async function recognizeHere(source, status) {
+    const engine = await initialize(status);
+    status && status('terza lettura: individuo le righe…', .4);
     const input = detectorInput(source);
     const tensor = new ort.Tensor('float32', input.data, input.dims);
     const outputMap = await engine.detector.run({ [engine.detector.inputNames[0]]: tensor });
@@ -384,8 +423,58 @@ const AiOcr = (() => {
     return { text: words.map(word => word.text).join(' '), words };
   }
 
+  /* ---------- lato pagina: i calcoli vanno nel worker ---------- */
+  const background = !IN_WORKER && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
+  const remote = { worker: null, unusable: false, pending: new Map(), next: 1 };
+
+  function remoteWorker() {
+    if (remote.worker) return remote.worker;
+    const worker = new Worker(new URL('./ai-worker.js', document.baseURI).href);
+    worker.onmessage = ({ data }) => {
+      const job = remote.pending.get(data.id);
+      if (!job) return;
+      if (data.avanzamento) { job.status && job.status(...data.avanzamento); return; }
+      remote.pending.delete(data.id);
+      if (data.errore) job.reject(new Error(data.errore)); else job.resolve(data.esito);
+    };
+    worker.onerror = () => {
+      // Il worker non parte (browser vecchio, file mancante): da qui in poi si legge nella pagina.
+      remote.unusable = true; remote.worker = null;
+      if (worker.terminate) worker.terminate();
+      for (const job of remote.pending.values()) job.reject(Object.assign(new Error('worker non disponibile'), { ripiego: true }));
+      remote.pending.clear();
+    };
+    remote.worker = worker;
+    return worker;
+  }
+
+  async function recognize(source, status) {
+    if (!background || remote.unusable) return recognizeHere(source, status);
+    try {
+      const image = await createImageBitmap(source);
+      return await new Promise((resolve, reject) => {
+        const id = remote.next++;
+        remote.pending.set(id, { resolve, reject, status });
+        remoteWorker().postMessage({ id, image }, [image]);
+      });
+    } catch (error) {
+      if (!error || !error.ripiego) throw error;
+      return recognizeHere(source, status);
+    }
+  }
+
+  /* ---------- lato worker ---------- */
+  if (IN_WORKER) self.onmessage = async ({ data }) => {
+    try {
+      const esito = await recognizeHere(data.image, (messaggio, parte) => self.postMessage({ id: data.id, avanzamento: [messaggio, parte] }));
+      self.postMessage({ id: data.id, esito });
+    } catch (error) { self.postMessage({ id: data.id, errore: String(error && error.message || error) }); }
+    finally { if (data.image && data.image.close) data.image.close(); }
+  };
+
   return {
     recognize,
+    background,
     shouldUseSpecialist,
     mergeSpecialist,
     // Funzioni pure mantenute visibili per i test di regressione, non usate dalla UI.

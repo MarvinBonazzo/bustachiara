@@ -5,6 +5,7 @@ node_modules/
 /BustaChiara.html
 /pwa/index.html
 /pwa/ocr/
+/pwa/ai-worker.js
 
 # macOS
 .DS_Store

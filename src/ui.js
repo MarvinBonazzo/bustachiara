@@ -450,13 +450,18 @@ function renderImporta() {
   dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
   fi.addEventListener('change', () => { if (fi.files[0]) handleFile(fi.files[0]); fi.value = ''; });
 }
+let importProgress = 0;
 function importStatus(msg, frac) {
   $('#import-status').style.display = 'block';
   $('#import-msg').textContent = msg;
-  if (frac != null) $('#import-bar').value = frac;
+  if (frac == null) return;
+  // Zero ricomincia da capo (file nuovo o errore); per il resto si va solo avanti.
+  importProgress = frac === 0 ? 0 : Math.max(importProgress, frac);
+  $('#import-bar').value = importProgress;
 }
 
 async function handleFile(file) {
+  importProgress = 0;
   try {
     if (file.size > 35 * 1024 * 1024) {
       toast('Il file supera 35 MB: prova a ridurre la scansione o usare una foto più leggera.');
@@ -798,7 +803,7 @@ function prepareOcrCanvas(source) {
 }
 
 /* ---------- OCR (file della stessa origine, caricati solo per foto e scansioni) ---------- */
-const OCR = { worker: null, initing: null };
+const OCR = { worker: null, initing: null, status: null };
 const OCR_OFFLINE = 'Il lettore di foto non è ancora sul dispositivo. Collegati a internet e riprova: dopo la prima volta funziona anche offline.';
 async function ocrFile(path, type) {
   let response = null;
@@ -833,7 +838,8 @@ async function getOcrWorker(status) {
     const worker = await Tesseract.createWorker('ita', 1, {
       workerPath: workerUrl, workerBlobURL: false, corePath: 'embedded.wasm.js',
       langPath: 'embedded://tessdata', cacheMethod: 'none', gzip: true,
-      logger: m => { if (status && m.status) status(m.status, m.progress); },
+      // L'avanzamento va a chi sta leggendo adesso, non alla prima foto della sessione.
+      logger: m => OCR.status && OCR.status('leggo la foto…', m.status === 'recognizing text' ? m.progress : 0),
     });
     await worker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300' });
     OCR.worker = worker;
@@ -842,8 +848,9 @@ async function getOcrWorker(status) {
   return OCR.initing;
 }
 async function ocrData(canvas, status, pageSegMode = '3') {
+  OCR.status = status || null;
   const worker = await getOcrWorker(status);
-  status && status('riconosco il testo…', 0.5);
+  status && status('leggo la foto…', 0);
   await worker.setParameters({ tessedit_pageseg_mode: pageSegMode, preserve_interword_spaces: '1', user_defined_dpi: '300' });
   const { data } = await worker.recognize(canvas.toDataURL('image/png'));
   status && status('fatto', 1);
@@ -882,28 +889,39 @@ function mergeOcrPasses(primary, secondary) {
 }
 
 async function ocrDataMulti(canvas, status) {
-  const primary = await ocrData(canvas, (message, progress) => status && status('lettura 1/3: ' + message, (progress || 0) * .48), '3');
+  // Le due letture Tesseract valgono circa un terzo del lavoro, la terza il resto.
+  // Ogni parte può solo crescere: la barra non torna mai indietro.
+  const done = { tesseract: 0, terza: 0 }, messages = { tesseract: 'leggo la foto…', terza: 'confronto le letture…' };
+  const report = (part, message, value) => {
+    done[part] = Math.max(done[part], Math.min(1, value || 0));
+    messages[part] = message;
+    // Un messaggio alla volta: quello della terza lettura solo quando si aspetta lei.
+    status && status(done.tesseract < 1 ? messages.tesseract : messages.terza, done.tesseract * .35 + done.terza * .65);
+  };
+  const readSpecialist = () => AiOcr.recognize(canvas, (message, progress) => report('terza', message, progress)).catch(() => null);
+  // Se lavora in un processo separato parte subito, insieme alle altre due.
+  const background = AiOcr.background ? readSpecialist() : null;
+
+  const primary = await ocrData(canvas, (message, progress) => report('tesseract', message, (progress || 0) * .5), '3');
   // La seconda lettura non è più riservata ai casi già giudicati deboli: un
   // numero apparentemente sicuro può essere quello sbagliato. Ogni scansione
   // viene quindi riletta con segmentazione e contrasto differenti.
-  status && status('lettura 2/3: miglioro contrasto e tabelle…', .49);
   const thresholded = localThresholdCanvas(canvas);
-  const secondary = await ocrData(thresholded, (message, progress) => status && status('lettura 2/3: ' + message, .49 + (progress || 0) * .25), '6');
+  const secondary = await ocrData(thresholded, (message, progress) => report('tesseract', message, .5 + (progress || 0) * .5), '6');
+  report('tesseract', messages.tesseract, 1);
   const merged = mergeOcrPasses(primary, secondary);
   merged._primaryResult = primary;
   merged._secondaryResult = secondary;
-  try {
-    const specialist = await AiOcr.recognize(canvas, (message, progress) => status && status(`lettura 3/3: ${message}`, .75 + (progress || 0) * .25));
-    const result = AiOcr.mergeSpecialist(merged, specialist);
-    // Conserviamo anche l'esito indipendente: il parser lo valuta separatamente
-    // prima di applicare il consenso, invece di appiattire subito i conflitti.
-    result._specialistResult = specialist;
-    return result;
-  } catch (_) {
-    // Gli asset AI sono opzionali: senza rete/cache o su browser incompatibili
-    // la pipeline prosegue sempre con le due letture Tesseract già completate.
-    return merged;
-  }
+  // Il terzo lettore è opzionale: senza rete/cache o su browser incompatibili
+  // si prosegue con le due letture Tesseract già completate.
+  const specialist = await (background || readSpecialist());
+  report('terza', 'confronto le letture…', 1);
+  if (!specialist) return merged;
+  const result = AiOcr.mergeSpecialist(merged, specialist);
+  // Conserviamo anche l'esito indipendente: il parser lo valuta separatamente
+  // prima di applicare il consenso, invece di appiattire subito i conflitti.
+  result._specialistResult = specialist;
+  return result;
 }
 
 /* Converte le parole OCR (con coordinate) negli "item" usati dal parser dei PDF,

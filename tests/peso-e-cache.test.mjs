@@ -23,7 +23,7 @@ try {
   const ocrAssets = list('OCR_ASSETS');
   assert.equal(ocrAssets.length, 4);
   for (const asset of ocrAssets) assert.ok(existsSync(join(out, asset)), `${asset} manca nella build`);
-  assert.equal(list('ASSETS').some(asset => /ocr|ai\//.test(asset)), false, 'i file per le foto non devono rallentare l’installazione');
+  assert.equal(list('ASSETS').some(asset => /ocr\/|ai\//.test(asset)), false, 'i file per le foto non devono rallentare l’installazione');
   assert.equal(list('ASSETS').includes('./index.html'), false, 'la pagina non va scaricata due volte');
 
   // La versione nasce dal contenuto: nessuno deve ricordarsi di cambiarla.
