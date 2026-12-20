@@ -223,8 +223,8 @@ function vociInfoHtml(v) {
 }
 
 /* ---------- spiegazione voci ---------- */
-function spiegaVoce(v) {
-  return classificaVoce(v);
+function spiegaVoce(v, anno) {
+  return classificaVoce(v, anno);
 }
 function spiegazioneCompletaVoce(v, spiegazione = spiegaVoce(v)) {
   const fallback = spiegazione.cat === 'trattenuta'
@@ -1737,8 +1737,17 @@ function renderRiassunto(id) {
   return true;
 }
 
+/* Da dove viene la spiegazione e di che anno sono i numeri che cita. */
+function fontiVoceHTML(s, anno) {
+  const nota = !s.annoRegole ? ''
+    : anno && s.annoRegole !== anno ? `I limiti citati sono quelli del ${s.annoRegole}: le regole ${anno} non sono ancora nell’app.`
+      : `I limiti citati sono quelli del ${s.annoRegole}.`;
+  return (nota ? `<p class="fonti-line">${nota}</p>` : '') + fontiHTML(s.fonti);
+}
+
 function vociHTML(r) {
-  const entries = (r.voci || []).map((v, i) => ({ v, i, s: spiegaVoce(v) }));
+  const anno = r.periodo && r.periodo.anno;
+  const entries = (r.voci || []).map((v, i) => ({ v, i, s: spiegaVoce(v, anno) }));
   const voceHTML = ({ v, i, s }, togli) => {
     const expl = spiegazioneCompletaVoce(v, s).replace(/\s*Perché compare:[\s\S]*$/i, '').replace(/\s*Scalano dal saldo[^.]*\./i, '');
     const calc = calcoloVoceParti(v, r);
@@ -1751,6 +1760,7 @@ function vociHTML(r) {
         <p>${esc(expl)}</p>
         ${calcoloHTML(calc)}
         ${left ? `<p class="voce-left">${esc(left)}</p>` : ''}
+        ${fontiVoceHTML(s, anno)}
         <p class="voce-orig">Sul cedolino: “${esc(v.descrizione || s.nome)}”${v.codice ? ` · codice ${esc(v.codice)}` : ''}</p>
         ${check ? `<button type="button" class="voce-check" data-edit-voice="${i}">${esc(check)} <span>Correggi</span></button>` : ''}
       </div>
@@ -1897,13 +1907,16 @@ function curiositaPersonale(id, ctx) {
     }
     case 'silenzio-assenso': {
       const da = r.dipendente && r.dipendente.dataAssunzione;
-      const m = da && da.match(/(\d{2})-(\d{2})-(\d{4})/);
+      const m = da && da.match(/(\d{2})[-/](\d{2})[-/](\d{4})/);
       if (!m) return null;
-      const fine = new Date(+m[3], +m[2] - 1 + 6, +m[1]);
+      const assunto = new Date(+m[3], +m[2] - 1, +m[1]);
+      // Regola nuova solo per le assunzioni dal 1° luglio 2026; prima valeva la finestra di 6 mesi.
+      const nuovaRegola = assunto >= new Date(2026, 6, 1);
+      const fine = nuovaRegola ? new Date(+m[3], +m[2] - 1, +m[1] + 60) : new Date(+m[3], +m[2] - 1 + 6, +m[1]);
       const fmt = fine.toLocaleDateString('it-IT');
-      return new Date() > fine
-        ? `Sei stato assunto il ${da}: la finestra dei 6 mesi per la scelta esplicita è terminata il ${fmt}. Se non hai compilato nulla, guarda sul cedolino la riga “TFR a fondi” per capire dov’è finito il tuo TFR.`
-        : `Sei stato assunto il ${da}: hai tempo fino al ${fmt} per scegliere esplicitamente con il modulo TFR2. Dopo quella data scatta il silenzio-assenso.`;
+      const passata = new Date() > fine;
+      if (nuovaRegola) return `Sei stato assunto il ${da}. Se era il tuo primo lavoro, i 60 giorni per scegliere ${passata ? `sono finiti il ${fmt}: guarda sul cedolino la riga “TFR a fondi” per capire dove va il tuo TFR` : `finiscono il ${fmt}`}.`;
+      return `Sei stato assunto il ${da}, con le regole di prima: la scelta andava fatta entro 6 mesi, cioè entro il ${fmt}. Guarda sul cedolino la riga “TFR a fondi” per capire dove va il tuo TFR.`;
     }
     case 'valore-ora': {
       if (!oraria) return null;

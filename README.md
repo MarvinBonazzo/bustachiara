@@ -215,6 +215,7 @@ modificato a mano.
 | riconoscere campi, colonne o layout | `src/parser.js` |
 | aggiungere termini di un settore | `src/parser-sectors.js` |
 | spiegare una voce o aggiornare una fonte | `src/data.js` |
+| aggiornare aliquote e soglie di un nuovo anno, con fonte | blocco `FISCO` in `src/data.js` |
 | modificare formule e controlli | `src/checks.js` |
 | modificare flusso e interfaccia | `src/ui.js`, `src/template.html`, `src/app.css` |
 | aggiungere un caso di regressione | `tests/fixtures/`, `tests/*.test.mjs` |

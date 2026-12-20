@@ -17,6 +17,14 @@ const FONTI = {
   ade:       { label: 'Agenzia delle Entrate — dati della precompilata', url: 'https://infoprecompilata.agenziaentrate.gov.it/portale/cosa-contiene', cosa: 'Spiega quali dati della CU entrano nella dichiarazione: reddito, ritenute IRPEF, addizionali, premi e rimborsi.' },
   adeLavoro: { label: 'Agenzia delle Entrate — redditi di lavoro dipendente', url: 'https://infoprecompilata.agenziaentrate.gov.it/portale/quadro-rc', cosa: 'Pagina ufficiale su redditi da lavoro, detrazioni, ritenute IRPEF e addizionali riportati in dichiarazione.' },
   bilancio2026: { label: 'Gazzetta Ufficiale — Legge di bilancio 2026, art. 1', url: 'https://www.gazzettaufficiale.it/atto/serie_generale/caricaArticolo?art.codiceRedazionale=26A00149&art.dataPubblicazioneGazzetta=2026-01-21&art.flagTipoArticolo=0&art.idArticolo=1&art.idGruppo=1&art.idSottoArticolo=1&art.idSottoArticolo1=10&art.progressivo=1&art.versione=1', cosa: 'Testo ufficiale dei commi 1–100: rinnovi contrattuali, premi di produttività e buoni pasto sono ai commi 7, 9 e 14.' },
+  inpsAliquote: { label: 'INPS — circolare 117/2022, tabella delle aliquote', url: 'https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2022/10/Circolare_13970/Allegati/14969_Circolare-numero-117-del-20-10-2022_Allegato-n-1.pdf', cosa: 'Tabella ufficiale con la parte di contributi a carico del lavoratore: pensione (IVS) e cassa integrazione straordinaria (CIGS).' },
+  inpsApprendisti: { label: 'INPS — circolare 108/2018 sull’apprendistato', url: 'https://www.inps.it/bussola/VisualizzaDoc.aspx?sVirtualURL=/Circolari/Circolare+numero+108+del+14-11-2018.htm', cosa: 'Spiega i contributi dell’apprendistato, compresa l’aliquota ridotta a carico dell’apprendista.' },
+  inpsFisRidotto: { label: 'INPS — circolare 5/2025 sul FIS ridotto', url: 'https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/01/Circolare_14781/Allegati/15789_Circolare-numero-5-del-20-01-2025.pdf', cosa: 'Dal 2025 riduce il contributo FIS per le aziende fino a 5 dipendenti che non lo usano da almeno 24 mesi.' },
+  adeTrasferte: { label: 'Agenzia delle Entrate — circolare 15/E del 2025 sulle trasferte', url: 'https://www.agenziaentrate.gov.it/portale/documents/20143/8410837/Circolare+n.+15+del+22_12_2025.pdf/ea6aa7af-f133-2381-8750-6c3b871b7bc6', cosa: 'Limiti esenti per le indennità di trasferta in Italia e all’estero e regole sui rimborsi tracciabili.' },
+  adeFringe: { label: 'Agenzia delle Entrate — circolare 4/E sui fringe benefit', url: 'https://def.finanze.it/DocTribFrontend/getContent.do?id=%7B7CC565F8-09C0-4BC6-B725-9E556F578021%7D', cosa: 'Soglie esenti di beni e servizi dati dall’azienda, con il limite più alto per chi ha figli a carico.' },
+  lavoroPrevidenza: { label: 'Ministero del Lavoro — previdenza complementare dal 1° luglio 2026', url: 'https://lavoro.gov.it/previdenza-complementare/comunicazione/notizie/previdenza-complementare-le-novita-della-legge-di-bilancio-2026-legge-1992025-vigore-dal-1deg-luglio-2026', cosa: 'Adesione automatica al fondo pensione per chi è al primo impiego e i 60 giorni per rinunciare.' },
+  lavoroFondiFisco: { label: 'Ministero del Lavoro — vantaggi fiscali dei fondi pensione', url: 'https://lavoro.gov.it/previdenza-complementare/educazione-previdenziale/incentivazione-fiscale', cosa: 'Quanto si può dedurre ogni anno e come sono tassate le prestazioni dei fondi pensione.' },
+  legge151: { label: 'Normattiva — L. 151/2025, festa nazionale del 4 ottobre', url: 'https://www.normattiva.it/eli/id/2025/10/10/25G00153/ORIGINAL', cosa: 'Dal 2026 il 4 ottobre, San Francesco, è festa nazionale.' },
   finanze:   { label: 'Dip. Finanze — aliquote regionali IRPEF', url: 'https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/download/tabella.htm', cosa: 'Elenchi ufficiali, aggiornati quotidianamente, di aliquote ed esenzioni dell’addizionale regionale per ogni anno.' },
   finanzeComune: { label: 'Dip. Finanze — aliquote comunali IRPEF', url: 'https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/nuova_addcomirpef/download/tabella.htm', cosa: 'Elenchi ufficiali delle aliquote e delle soglie di esenzione deliberate da ogni comune, divisi per anno.' },
   normattiva:{ label: 'Normattiva — testi di legge', url: 'https://www.normattiva.it', cosa: 'Testo vigente di leggi e decreti citati in busta (D.lgs. 66/2003, art. 2120 c.c., L. 207/2024…).' },
@@ -40,7 +48,43 @@ const FONTI = {
   patronato: { label: 'Patronato / CAF (INCA, ACLI, ITAL…)', url: 'https://www.inca.it', cosa: 'Controllo gratuito di buste paga, posizioni contributive, dimissioni, vertenze.' },
 };
 
-/* ---------- Regole fiscali e contributive per anno ---------- */
+/* ---------- Regole fiscali e contributive per anno ----------
+   È l'UNICO posto in cui si scrivono numeri che cambiano con le leggi.
+   Per aggiornare l'app a un anno nuovo: copiare il blocco dell'ultimo anno,
+   cambiare i valori e, per ciascuno, `norma` (riferimento) e `fonte` (id in FONTI).
+   Nei testi si usa {{chiave}}: il valore segue l'anno della busta paga.
+   `v: ''` significa che in quell'anno la regola non esisteva. */
+const FESTIVITA_FINO_AL_2025 = '1/1, 6/1, Lunedì dell’Angelo, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12';
+const FRASE_TURNI_2026 = 'Nel 2026 su questi soldi si può pagare il 15% al posto dell’IRPEF, fino a 1.500 € l’anno: vale nel settore privato, esclusi turismo e ristorazione, se nel 2025 il tuo reddito da lavoro dipendente non ha superato 40.000 €. In turismo e ristorazione c’è invece un trattamento del 15% non tassato su notturno e straordinario festivo, dal 1° gennaio al 30 settembre 2026: va chiesto al datore, con lo stesso limite di reddito.';
+/* Valori uguali in più anni: si scrivono una volta sola, con il loro riferimento. */
+const SOGLIE_COMUNI = {
+  ivs: { v: '9,19%', norma: 'Circolare INPS 117/2022, all. 1', fonte: 'inpsAliquote' },
+  ivsCigs: { v: '9,49%', norma: 'IVS 9,19% + CIGS 0,30%, circolare INPS 117/2022, all. 1', fonte: 'inpsAliquote' },
+  ivsApprendisti: { v: '5,84%', norma: 'Circolare INPS 108/2018', fonte: 'inpsApprendisti' },
+  fisPiccole: { v: '0,167%', norma: 'Un terzo dello 0,50%, aziende fino a 5 dipendenti', fonte: 'inpsFis' },
+  fisGrandi: { v: '0,267%', norma: 'Un terzo dello 0,80%, aziende oltre 5 dipendenti', fonte: 'inpsFis' },
+  trasfertaItalia: { v: '46,48 €', norma: 'TUIR art. 51 c. 5, circolare 15/E del 2025', fonte: 'adeTrasferte' },
+  trasfertaEstero: { v: '77,47 €', norma: 'TUIR art. 51 c. 5, circolare 15/E del 2025', fonte: 'adeTrasferte' },
+  fringe: { v: '1.000 €', norma: 'L. 213/2023 c. 16 per il 2024; L. 207/2024 c. 390 per 2025–2027', fonte: 'adeFringe' },
+  fringeFigli: { v: '2.000 €', norma: 'L. 213/2023 c. 16 per il 2024; L. 207/2024 c. 390 per 2025–2027', fonte: 'adeFringe' },
+  buonoCartaceo: { v: '4 €', norma: 'TUIR art. 51 c. 2 lett. c', fonte: 'bilancio2026' },
+  premioReddito: { v: '80.000 €', norma: 'L. 208/2015 c. 186', fonte: 'normattiva' },
+  cuneoMin: { v: '20.000 €', norma: 'L. 207/2024 c. 6', fonte: 'normattiva' },
+  cuneoPieno: { v: '32.000 €', norma: 'L. 207/2024 c. 6', fonte: 'normattiva' },
+  cuneoMax: { v: '40.000 €', norma: 'L. 207/2024 c. 6', fonte: 'normattiva' },
+  cuneoImporto: { v: '1.000 €', norma: 'L. 207/2024 c. 6', fonte: 'normattiva' },
+  cuneoMese: { v: '83,33 €', norma: '1.000 € ÷ 12, L. 207/2024 c. 6', fonte: 'normattiva' },
+};
+const SOGLIE_FINO_AL_2025 = {
+  ...SOGLIE_COMUNI,
+  buonoElettronico: { v: '8 €', norma: 'TUIR art. 51 c. 2 lett. c, testo fino al 2025', fonte: 'bilancio2026' },
+  premioAliquota: { v: 'del 5%', norma: 'L. 213/2023 c. 18 per il 2024; L. 207/2024 c. 385 per il 2025', fonte: 'normattiva' },
+  premioTetto: { v: '3.000 €', norma: 'L. 208/2015 c. 182', fonte: 'normattiva' },
+  deduzioneFondi: { v: '5.164,57 €', norma: 'D.lgs. 252/2005 art. 8 c. 4, testo fino al 2025', fonte: 'normattiva' },
+  festivitaNumero: { v: '11', norma: 'L. 260/1949', fonte: 'normattiva' },
+  festivitaElenco: { v: FESTIVITA_FINO_AL_2025, norma: 'L. 260/1949', fonte: 'normattiva' },
+  rinnoviAliquota: { v: '' }, rinnoviReddito: { v: '' }, fraseTurni: { v: '' },
+};
 const FISCO = {
   2024: {
     irpef: [ { fino: 28000, aliq: 23 }, { fino: 50000, aliq: 35 }, { fino: Infinity, aliq: 43 } ],
@@ -49,8 +93,9 @@ const FISCO = {
     cuneoContributivo: { attivo: true, testo: 'Nel 2024 il taglio del cuneo era CONTRIBUTIVO: −6% (redditi ≤ 35.000) o −7% (≤ 25.000) sui contributi IVS del lavoratore. Dal 2025 è stato sostituito da bonus/detrazione fiscale.' },
     bonusL207: null,
     trattIntegrativo: { importo: 1200, soglia: 15000 },
-    ivs: 9.19, cigs: 0.30,
+    ivs: 9.19, cigs: 0.30, ivsApprendisti: 5.84, fisLavoratore: [0.167, 0.267],
     tfrCoeff: 13.5, tfrRivalsa: 0.50,
+    soglie: { ...SOGLIE_FINO_AL_2025, premioPeriodo: { v: 'nel 2024', norma: 'L. 213/2023 c. 18', fonte: 'normattiva' }, fisRidotto: { v: '' } },
   },
   2025: {
     irpef: [ { fino: 28000, aliq: 23 }, { fino: 50000, aliq: 35 }, { fino: Infinity, aliq: 43 } ],
@@ -60,8 +105,10 @@ const FISCO = {
       ulteriore: { min: 20000, pieno: 32000, max: 40000, importo: 1000 },
       fonte: 'L. 207/2024, art. 1 c. 4–9: somma esente fino a 20.000 € di reddito; detrazione aggiuntiva 1.000 € (20–32 mila), decrescente fino a 40.000.' },
     trattIntegrativo: { importo: 1200, soglia: 15000 },
-    ivs: 9.19, cigs: 0.30,
+    ivs: 9.19, cigs: 0.30, ivsApprendisti: 5.84, fisLavoratore: [0.1, 0.167, 0.267],
     tfrCoeff: 13.5, tfrRivalsa: 0.50,
+    soglie: { ...SOGLIE_FINO_AL_2025, premioPeriodo: { v: 'nel 2025', norma: 'L. 207/2024 c. 385', fonte: 'normattiva' },
+      fisRidotto: { v: '0,10%', norma: 'Un terzo dello 0,30%, circolare INPS 5/2025', fonte: 'inpsFisRidotto' } },
   },
   2026: {
     irpef: [ { fino: 28000, aliq: 23 }, { fino: 50000, aliq: 33 }, { fino: Infinity, aliq: 43 } ],
@@ -72,14 +119,43 @@ const FISCO = {
       fonte: 'Impianto L. 207/2024 confermato per il 2026 dalla L. 199/2025.' },
     trattIntegrativo: { importo: 1200, soglia: 15000 },
     impSostRinnovi: { aliq: 5, sogliaReddito: 33000, fonte: 'L. 199/2025, art. 1 c. 7: nel 2026 imposta sostitutiva 5% sugli incrementi dei rinnovi sottoscritti dal 1° gennaio 2024 al 31 dicembre 2026, per lavoratori privati con reddito di lavoro dipendente 2025 non superiore a 33.000 €. In busta può apparire come “Imponibile rinnovi” + “Imposta sostitutiva”.' },
-    ivs: 9.19, cigs: 0.30,
+    ivs: 9.19, cigs: 0.30, ivsApprendisti: 5.84, fisLavoratore: [0.1, 0.167, 0.267],
     tfrCoeff: 13.5, tfrRivalsa: 0.50,
+    soglie: { ...SOGLIE_COMUNI,
+      fisRidotto: { v: '0,10%', norma: 'Un terzo dello 0,30%, circolare INPS 5/2025', fonte: 'inpsFisRidotto' },
+      buonoElettronico: { v: '10 €', norma: 'L. 199/2025 art. 1 c. 14', fonte: 'bilancio2026' },
+      premioAliquota: { v: 'dell’1%', norma: 'L. 199/2025 art. 1 c. 9', fonte: 'bilancio2026' },
+      premioTetto: { v: '5.000 €', norma: 'L. 199/2025 art. 1 c. 9', fonte: 'bilancio2026' },
+      premioPeriodo: { v: 'nel 2026 e 2027', norma: 'L. 199/2025 art. 1 c. 9', fonte: 'bilancio2026' },
+      deduzioneFondi: { v: '5.300 €', norma: 'L. 199/2025 art. 1 c. 201', fonte: 'lavoroFondiFisco' },
+      festivitaNumero: { v: '12', norma: 'L. 260/1949 e L. 151/2025', fonte: 'legge151' },
+      festivitaElenco: { v: FESTIVITA_FINO_AL_2025.replace('1/11', '4/10 (San Francesco, dal 2026), 1/11'), norma: 'L. 260/1949 e L. 151/2025', fonte: 'legge151' },
+      rinnoviAliquota: { v: '5%', norma: 'L. 199/2025 art. 1 c. 7', fonte: 'bilancio2026' },
+      rinnoviReddito: { v: '33.000 €', norma: 'L. 199/2025 art. 1 c. 7', fonte: 'bilancio2026' },
+      fraseTurni: { v: FRASE_TURNI_2026, norma: 'L. 199/2025 art. 1 c. 10-11 e 18-21', fonte: 'bilancio2026' } },
   },
 };
 
+/* Anno di regole da usare per una busta: quello esatto, oppure il più vicino in
+   archivio (dichiarato alla persona). Non si stimano mai regole future. */
+function annoRegole(anno) {
+  const years = Object.keys(FISCO).map(Number).sort((a, b) => a - b);
+  const year = Number(anno);
+  if (!Number.isFinite(year) || !year) return years[years.length - 1];
+  if (FISCO[year]) return year;
+  return year > years[years.length - 1] ? years[years.length - 1] : years.find(item => item >= year);
+}
+/* Sostituisce {{chiave}} con il valore dell'anno. */
+function testoAnno(testo, anno) {
+  const soglie = FISCO[annoRegole(anno)].soglie;
+  return String(testo == null ? '' : testo)
+    .replace(/\{\{(\w+)\}\}/g, (match, key) => soglie[key] ? soglie[key].v : match)
+    .replace(/\s{2,}/g, ' ').trim();
+}
+
 /* Detrazione lavoro dipendente annua (art. 13 TUIR) */
 function detrazioneLavDip(anno, reddito) {
-  const p = (FISCO[anno] || FISCO[2026]).detrazLavDip;
+  const p = FISCO[annoRegole(anno)].detrazLavDip;
   let d = 0;
   if (reddito <= p.soglia1) d = p.base;
   else if (reddito <= p.soglia2) d = p.quota2 + p.extra2 * (p.soglia2 - reddito) / (p.soglia2 - p.soglia1);
@@ -88,7 +164,7 @@ function detrazioneLavDip(anno, reddito) {
   return Math.max(0, d);
 }
 function irpefLordaAnnua(anno, imponibile) {
-  const sc = (FISCO[anno] || FISCO[2026]).irpef;
+  const sc = FISCO[annoRegole(anno)].irpef;
   let resto = imponibile, prec = 0, tot = 0;
   for (const s of sc) {
     const quota = Math.min(resto, s.fino - prec);
@@ -98,7 +174,7 @@ function irpefLordaAnnua(anno, imponibile) {
   return tot;
 }
 function ulterioreDetrazioneL207(anno, reddito) {
-  const b = (FISCO[anno] || FISCO[2026]).bonusL207;
+  const b = FISCO[annoRegole(anno)].bonusL207;
   if (!b) return 0;
   const u = b.ulteriore;
   if (reddito <= u.min || reddito > u.max) return 0;
@@ -106,7 +182,7 @@ function ulterioreDetrazioneL207(anno, reddito) {
   return u.importo * (u.max - reddito) / (u.max - u.pieno);
 }
 function bonusL207Perc(anno, reddito) {
-  const b = (FISCO[anno] || FISCO[2026]).bonusL207;
+  const b = FISCO[annoRegole(anno)].bonusL207;
   if (!b) return 0;
   for (const f of b.fasce) if (reddito <= f.fino) return f.perc;
   return 0;
@@ -116,7 +192,7 @@ function bonusL207Perc(anno, reddito) {
 const LEGGE = [
   { id: 'ferie', titolo: 'Ferie: minimo di legge 4 settimane', testo: 'Il D.lgs. 66/2003 (art. 10) garantisce ALMENO 4 settimane di ferie retribuite l’anno: almeno 2 vanno godute nell’anno di maturazione, le altre 2 entro 18 mesi. Le ferie NON sono monetizzabili se non alla cessazione del rapporto. Il CCNL può darne di più (es. 26 giorni nel Turismo/Commercio).', fonti: ['normattiva', 'wikilabour'] },
   { id: 'riposi', titolo: 'Quanto puoi lavorare di fila: riposi e orario massimo', testo: 'La legge (D.lgs. 66/2003) fissa tre limiti. 1) Tra la fine di un turno e l’inizio del successivo devono passare almeno 11 ore. 2) Ogni 7 giorni hai diritto a un riposo di almeno 24 ore consecutive: in pratica, di regola, non più di 6 giorni di lavoro di fila (in alcuni settori, come il turismo, il riposo può essere spostato e cumulato su un periodo di 14 giorni: chiedi come è regolato nel tuo CCNL). 3) In media non si possono superare le 48 ore a settimana, straordinari compresi. Se lavori più di 6 ore di fila hai diritto a una pausa (almeno 10 minuti, salvo migliorie del CCNL).', fonti: ['normattiva'] },
-  { id: 'festivita', titolo: 'Festività nazionali retribuite', testo: '11 festività (L. 260/1949 e succ.): 1/1, 6/1, Lunedì dell’Angelo, 25/4, 1/5, 2/6, 15/8, 1/11, 8/12, 25/12, 26/12, più il santo patrono. Se lavori in una festività hai diritto alla maggiorazione prevista dal CCNL; il 4 novembre (festività soppressa) è di solito compensato con permessi “ex festività”.', fonti: ['normattiva', 'wikilabour'] },
+  { id: 'festivita', titolo: 'Festività nazionali retribuite', testo: '{{festivitaNumero}} festività: {{festivitaElenco}}, più il santo patrono. Se lavori in una festività hai diritto alla maggiorazione prevista dal CCNL; il 4 novembre (festività soppressa) è di solito compensato con permessi “ex festività”.', fonti: ['legge151', 'normattiva'] },
   { id: 'tfr', titolo: 'TFR (art. 2120 c.c.)', testo: 'Ogni anno si accantona la retribuzione utile ÷ 13,5. Dal lordo accantonato si sottrae lo 0,50% dell’imponibile previdenziale (rivalsa del contributo IVS). Il TFR in azienda si rivaluta ogni anno dell’1,5% + 75% dell’inflazione FOI. Se l’azienda fallisce, paga il Fondo di Garanzia INPS.', fonti: ['normattiva', 'istat', 'inps'] },
   { id: 'busta', titolo: 'Diritto alla busta paga chiara', testo: 'La L. 4/1953 obbliga il datore a consegnare un prospetto paga con tutti gli elementi della retribuzione e delle trattenute. Errori sistematici o voci opache sono contestabili: conserva TUTTE le buste (prescrizione crediti retributivi: 5 anni).', fonti: ['normattiva', 'inl'] },
   { id: 'retribuzione', titolo: 'Retribuzione proporzionata (art. 36 Cost.)', testo: 'La retribuzione deve essere proporzionata e sufficiente. In pratica i giudici usano i minimi tabellari del CCNL di settore come parametro: se prendi meno del minimo del tuo livello, è un campanello d’allarme serio.', fonti: ['normattiva', 'patronato'] },
@@ -130,7 +206,7 @@ const LEGGE = [
   { id: 'prova', titolo: 'Periodo di prova', testo: 'Va scritto nel contratto PRIMA dell’inizio, altrimenti non esiste. La durata massima la fissa il CCNL (per impiegati tipicamente 30–60 giorni; fino a 6 mesi per ruoli alti; nei contratti a termine dev’essere proporzionata alla durata). Durante la prova entrambe le parti possono recedere senza preavviso e senza motivazione; malattia e infortunio sospendono la prova.', fonti: ['normattiva', 'wikilabour'] },
   { id: 'termine', titolo: 'Contratto a tempo determinato', testo: 'Massimo 12 mesi “liberi”; fino a 24 solo con causali previste da legge o contratti collettivi. Massimo 4 proroghe. Tra un contratto e il rinnovo devono passare 10 o 20 giorni (“stop & go”). Hai gli stessi diritti economici dei colleghi stabili (parità di trattamento) e, dopo 6 mesi, il diritto di precedenza sulle assunzioni stabili nelle stesse mansioni entro 12 mesi. Il termine e le causali devono risultare per iscritto.', fonti: ['normattiva', 'wikilabour'] },
   { id: 'parttime', titolo: 'Part-time: diritti pro-quota, non di serie B', testo: 'Stessi diritti dei full-time in proporzione alle ore: ferie, mensilità aggiuntive, TFR, malattia. Il contratto deve indicare per iscritto giorni e orari. Il lavoro “supplementare” (oltre l’orario part-time pattuito) va maggiorato (tipicamente +15% onnicomprensivo). Le clausole elastiche (spostamento orari) valgono solo se accettate per iscritto e con preavviso. Rifiutare la trasformazione da full a part-time (o viceversa) non è motivo di licenziamento.', fonti: ['normattiva', 'wikilabour'] },
-  { id: 'apprendistato', titolo: 'Apprendistato', testo: 'È un contratto a contenuto formativo: retribuzione ridotta (sottoinquadramento fino a 2 livelli o percentuale crescente) in cambio di formazione REALE, con tutor e piano formativo. I contributi a tuo carico sono più bassi (5,84% invece di 9,19%: in busta la voce IVS è diversa). Durata massima in genere 3 anni (5 per alcune figure artigiane). Se la formazione non viene fatta, l’apprendistato può essere riqualificato come rapporto ordinario con le differenze retributive.', fonti: ['inps', 'wikilabour', 'cnel'] },
+  { id: 'apprendistato', titolo: 'Apprendistato', testo: 'È un contratto a contenuto formativo: retribuzione ridotta (sottoinquadramento fino a 2 livelli o percentuale crescente) in cambio di formazione REALE, con tutor e piano formativo. I contributi a tuo carico sono più bassi ({{ivsApprendisti}} invece di {{ivs}}: in busta la voce IVS è diversa). Durata massima in genere 3 anni (5 per alcune figure artigiane). Se la formazione non viene fatta, l’apprendistato può essere riqualificato come rapporto ordinario con le differenze retributive.', fonti: ['inps', 'wikilabour', 'cnel'] },
   { id: 'dimissioni', titolo: 'Dimissioni, preavviso e NASpI', testo: 'Le dimissioni valide sono SOLO telematiche (portale Servizi Lavoro con SPID o tramite patronato/sindacato): quelle “a voce” o su carta non valgono. Va rispettato il preavviso fissato dal CCNL (da 1-2 settimane a qualche mese, secondo livello e anzianità): se non lo rispetti, il datore può trattenerti l’equivalente. Con la giusta causa (es. stipendi non pagati) niente preavviso. La disoccupazione NASpI spetta se perdi il lavoro involontariamente (licenziamento, fine contratto) o con dimissioni per giusta causa: con le dimissioni volontarie normali NON spetta. Un genitore che si dimette entro il 1° anno del figlio deve convalidare all’Ispettorato e mantiene la NASpI.', fonti: ['cliclavoro', 'inps', 'patronato'] },
   { id: 'prescrizione', titolo: 'Tempi per reclamare', testo: 'Crediti retributivi: 5 anni. Per differenze retributive conserva buste e contratto e passa da sindacato o consulente. L’Ispettorato del Lavoro accetta segnalazioni anche riservate.', fonti: ['inl', 'patronato'] },
 ];
@@ -400,15 +476,15 @@ const VOCI_CODICI = {
   'Z50022': { nome: 'Rateo 14ª mensilità', cat: 'competenza', cosa: 'Un dodicesimo della quattordicesima, prevista solo da alcuni CCNL come Turismo e Commercio. Perché esiste: ripartisce nel periodo di maturazione una mensilità aggiuntiva che normalmente viene pagata in estate.', controlla: 'Se il rateo viene già pagato ogni mese non aspettarti la quattordicesima intera in estate.', fonti: ['cnel'] },
   'ZP9960': { nome: 'Arrotondamento mese precedente', cat: 'trattenuta', cosa: 'Recupero dei centesimi di arrotondamento del netto del mese scorso: partita di giro, si compensa col tempo.', controlla: 'Deve corrispondere all’“Arrotondamento” del cedolino precedente.' },
   'Z31210': { nome: 'Contributo Fondo FAST (sanità integrativa)', cat: 'trattenuta', cosa: 'Quota a tuo carico (tipicamente ~2 €/mese) per l’assistenza sanitaria integrativa del Turismo; l’azienda versa una quota maggiore.', controlla: 'Se la paghi, registrati su fondofast.it e usa i rimborsi: sono soldi tuoi.', fonti: ['fast'] },
-  'Z00000': { nome: 'Contributo IVS (INPS)', cat: 'trattenuta', cosa: 'Il tuo contributo pensionistico: 9,19% dell’imponibile previdenziale (9,49% nelle aziende soggette a CIGS). Perché esiste: finanzia il sistema previdenziale e accredita periodi e retribuzioni utili alla tua pensione.', controlla: 'Imponibile INPS × 9,19% (o 9,49%). L’imponibile è arrotondato all’euro; verifica poi l’accredito nell’estratto conto.', fonti: ['inpsEstratto'] },
-  'Z00054': { nome: 'Contributo FIS (Fondo Integrazione Salariale)', cat: 'trattenuta', cosa: 'Finanzia l’ammortizzatore sociale delle aziende senza cassa integrazione ordinaria. Quota lavoratore = 1/3 dell’aliquota totale (che dipende dalla dimensione aziendale). Perché esiste: alimenta la tutela economica che può intervenire quando l’attività viene ridotta o sospesa.', controlla: 'Percentuali tipiche a carico lavoratore: 0,167% (aliquota 0,50%) o 0,267% (aliquota 0,80%). Verifica con la dimensione aziendale.', fonti: ['inpsFis'] },
+  'Z00000': { nome: 'Contributo IVS (INPS)', cat: 'trattenuta', cosa: 'Il tuo contributo per la pensione: {{ivs}} dell’imponibile previdenziale ({{ivsCigs}} nelle aziende soggette a CIGS, {{ivsApprendisti}} per gli apprendisti). Perché esiste: finanzia il sistema previdenziale e accredita periodi e retribuzioni utili alla tua pensione.', controlla: 'Imponibile INPS × {{ivs}} (o {{ivsCigs}}). L’imponibile è arrotondato all’euro; verifica poi l’accredito nell’estratto conto.', fonti: ['inpsAliquote', 'inpsEstratto'] },
+  'Z00054': { nome: 'Contributo FIS (Fondo Integrazione Salariale)', cat: 'trattenuta', cosa: 'Finanzia l’ammortizzatore sociale delle aziende senza cassa integrazione ordinaria. Quota lavoratore = 1/3 dell’aliquota totale (che dipende dalla dimensione aziendale). Perché esiste: alimenta la tutela economica che può intervenire quando l’attività viene ridotta o sospesa.', controlla: 'Percentuali a tuo carico: {{fisPiccole}} fino a 5 dipendenti, {{fisGrandi}} oltre. Dal 2025 alcune piccole aziende hanno la quota ridotta {{fisRidotto}}.', fonti: ['inpsFis'] },
   'F00880': { nome: 'Rimborso da 730', cat: 'competenza', cosa: 'Credito IRPEF risultante dalla tua dichiarazione dei redditi, rimborsato dal datore in busta (di solito da luglio).', controlla: 'Deve coincidere col rigo “credito” del prospetto di liquidazione del tuo 730.', fonti: ['ade'] },
   'F02000': { nome: 'Imponibile IRPEF', cat: 'dato', cosa: 'La base di calcolo dell’IRPEF del mese: in modo semplificato, retribuzione imponibile meno contributi deducibili a tuo carico. Perché compare: permette di vedere su quale cifra il datore ha calcolato le tasse, anche se non è denaro aggiunto o tolto da solo.', controlla: 'Totale competenze fiscalmente imponibili − contributi deducibili ≈ imponibile IRPEF.', fonti: ['adeLavoro'] },
   'F02010': { nome: 'IRPEF lorda', cat: 'dato', cosa: 'Imposta calcolata sull’imponibile usando gli scaglioni dell’anno, prima degli sconti fiscali. Perché compare: separa la tassa teorica dalle detrazioni e rende leggibile come si arriva alla ritenuta effettiva.', controlla: 'L’app la ricalcola nei Controlli usando le regole fiscali dell’anno.', fonti: ['adeLavoro'] },
   'F02500': { nome: 'Detrazioni lavoro dipendente', cat: 'dato', cosa: 'Sconto d’imposta per chi lavora dipendente (art. 13 TUIR), calcolato sul reddito annuo presunto. Perché esiste: riduce l’IRPEF tenendo conto del tipo di reddito e della sua entità; a fine anno il conguaglio adegua la stima al reddito reale.', controlla: 'Cambi di reddito in corso d’anno possono produrre differenze nel conguaglio di dicembre.', fonti: ['adeLavoro'] },
-  'F02801': { nome: 'Ulteriore detrazione L. 207/2024 (taglio cuneo)', cat: 'dato', cosa: 'Detrazione extra per redditi 20.000–40.000 €: 1.000 €/anno pieni fino a 32.000, poi decrescente. Per redditi ≤ 20.000 diventa invece una somma esente in busta.', controlla: '≈ 83,33 €/mese se il reddito presunto è 20–32 mila.', fonti: ['normattiva'] },
+  'F02801': { nome: 'Ulteriore detrazione L. 207/2024 (taglio cuneo)', cat: 'dato', cosa: 'Detrazione extra per redditi tra {{cuneoMin}} e {{cuneoMax}}: {{cuneoImporto}} l’anno pieni fino a {{cuneoPieno}}, poi decrescente. Sotto {{cuneoMin}} diventa invece una somma esente in busta.', controlla: 'Circa {{cuneoMese}} al mese se il tuo reddito presunto è tra {{cuneoMin}} e {{cuneoPieno}}.', fonti: ['normattiva'] },
   'F03020': { nome: 'Ritenute IRPEF', cat: 'trattenuta', cosa: 'L’IRPEF effettivamente tolta dal lordo e versata dal datore allo Stato per tuo conto. Perché compare: il datore agisce come sostituto d’imposta, quindi anticipa mese per mese le tasse che poi saranno riepilogate nella CU.', controlla: 'In forma semplificata: IRPEF lorda − detrazioni = ritenuta, salvo conguagli e crediti.', fonti: ['adeLavoro'] },
-  'F03320': { nome: 'Imponibile rinnovi CCNL (L. 199/2025)', cat: 'dato', cosa: 'La parte di paga derivante dagli aumenti di rinnovi contrattuali sottoscritti nel 2024–2026, tassata al 5% nel 2026 per lavoratori privati con reddito di lavoro dipendente 2025 non superiore a 33.000 €.', controlla: 'Su questo importo l’imposta è il 5% salvo rinuncia scritta: è una tassazione agevolata, non una trattenuta aggiuntiva.', fonti: ['bilancio2026'] },
+  'F03320': { nome: 'Imponibile rinnovi CCNL (L. 199/2025)', cat: 'dato', cosa: 'La parte di paga che viene dagli aumenti dei rinnovi contrattuali firmati tra il 2024 e il 2026. Nel 2026 è tassata al 5% per i lavoratori privati che nel 2025 hanno avuto un reddito da lavoro dipendente fino a 33mila euro.', controlla: 'Su questo importo l’imposta è il 5% salvo rinuncia scritta: è una tassazione agevolata, non una trattenuta aggiuntiva.', fonti: ['bilancio2026'] },
   'F03325': { nome: 'Imposta sostitutiva 5% rinnovi (L. 199/2025)', cat: 'trattenuta', cosa: 'Il 5% applicato all’imponibile degli incrementi da rinnovo che rispetta le condizioni del comma 7.', controlla: 'Imponibile rinnovi × 5%. Verifica reddito 2025, settore privato e data di sottoscrizione del rinnovo.', fonti: ['bilancio2026'] },
   'F06000': { nome: 'Imponibile a tassazione separata/autonoma', cat: 'dato', cosa: 'Somme tassate a parte rispetto alla retribuzione corrente (es. arretrati, alcune mensilità aggiuntive o conguagli), con aliquota propria.', controlla: 'Chiedi al consulente/ufficio paghe QUALI somme sono finite qui: è la voce meno leggibile del cedolino.' },
   'F06010': { nome: 'IRPEF lorda su tassazione separata', cat: 'dato', cosa: 'Imposta calcolata sull’imponibile a tassazione separata (spesso 23% o aliquota media).', controlla: '' },
@@ -421,12 +497,12 @@ const VOCI_CODICI = {
 /* ---------- Dizionario voci: per PAROLE CHIAVE (qualsiasi software paghe) ---------- */
 const VOCI_PATTERN = [
   { re: /^(?:retribuzione|paga|lavoro)\s+(?:ordinaria|normale)|^ore\s+ordinarie|^stipendio(?:\s+base)?$/i, nome: 'Retribuzione ordinaria', cat: 'competenza', cosa: 'È la paga del lavoro ordinario del mese. Può essere calcolata a ore oppure a giornate: quantità × tariffa deve restituire l’importo della riga.', controlla: 'Confronta quantità, tariffa oraria o giornaliera e giorni/ore effettivamente lavorati.' },
-  { re: /magg\.?\s*(?:per\s+)?riposo\s+settimanale|riposo\s+settimanale.*magg/i, nome: 'Maggiorazione per riposo settimanale spostato', cat: 'competenza', cosa: 'Compenso aggiuntivo perché il riposo settimanale non coincide con la domenica o con il giorno normalmente previsto. La percentuale è indicata nella descrizione della voce.', controlla: 'Dividi la tariffa della maggiorazione per la paga oraria: il risultato deve corrispondere alla percentuale scritta nella voce.' },
-  { re: /magg\.?.*festiv|festiv.*maggioraz/i, nome: 'Maggiorazione per lavoro festivo', cat: 'competenza', cosa: 'Compenso per lavoro prestato in festività. Una dicitura “120%” di solito indica una tariffa pari al 120% dell’ordinaria, cioè una maggiorazione effettiva del 20%, salvo diversa regola del CCNL.', controlla: 'Tariffa della voce ÷ tariffa oraria ordinaria − 1 = percentuale di maggiorazione. Verifica anche eventuale riposo compensativo.' },
+  { re: /magg\.?\s*(?:per\s+)?riposo\s+settimanale|riposo\s+settimanale.*magg/i, nome: 'Maggiorazione per riposo settimanale spostato', cat: 'competenza', cosa: 'Compenso aggiuntivo perché il riposo settimanale non coincide con la domenica o con il giorno normalmente previsto. La percentuale è indicata nella descrizione della voce. {{fraseTurni}}', controlla: 'Dividi la tariffa della maggiorazione per la paga oraria: il risultato deve corrispondere alla percentuale scritta nella voce.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /magg\.?.*festiv|festiv.*maggioraz/i, nome: 'Maggiorazione per lavoro festivo', cat: 'competenza', cosa: 'Compenso per lavoro prestato in festività. Una dicitura “120%” di solito indica una tariffa pari al 120% dell’ordinaria, cioè una maggiorazione effettiva del 20%, salvo diversa regola del CCNL. {{fraseTurni}}', controlla: 'Tariffa della voce ÷ tariffa oraria ordinaria − 1 = percentuale di maggiorazione. Verifica anche eventuale riposo compensativo.', fonti: ['cnel', 'bilancio2026'] },
   { re: /^festivit[aà]'?$|festivit[aà]\s+retribuit/i, nome: 'Festività retribuita', cat: 'competenza', cosa: 'Retribuzione della giornata festiva. È distinta dall’eventuale maggiorazione per le ore effettivamente lavorate durante la festività.', controlla: 'Controlla il numero di giornate e la tariffa giornaliera.' },
   { re: /straordinar/i, nome: 'Straordinario', cat: 'competenza', cosa: 'Ore oltre l’orario normale, pagate con maggiorazione fissata dal CCNL (tipicamente +15% ÷ +50%; di più se notturno o festivo).', controlla: 'Verifica la % di maggiorazione sull’articolo “lavoro straordinario” del tuo CCNL. Ricorda il tetto legale medio di 48 ore/settimana.' },
-  { re: /notturn/i, nome: 'Lavoro notturno', cat: 'competenza', cosa: 'Maggiorazione per lavoro in orario notturno (definizione e % nel CCNL; tutele extra nel D.lgs. 66/2003).', controlla: 'Percentuale e fascia oraria dal CCNL.' },
-  { re: /festiv/i, nome: 'Lavoro festivo / festività', cat: 'competenza', cosa: 'Lavoro prestato in giorno festivo: paga maggiorata (spesso +20% ÷ +60%) o riposo compensativo. Se la festività NON è lavorata e cade in giorno lavorativo, va comunque retribuita.', controlla: 'Esempio: con una paga oraria di 10 €, una maggiorazione del 20% porta la tariffa a 12 €. Verifica la percentuale del tuo CCNL.' },
+  { re: /notturn/i, nome: 'Lavoro notturno', cat: 'competenza', cosa: 'Maggiorazione per lavoro in orario notturno (definizione e % nel CCNL; tutele extra nel D.lgs. 66/2003). {{fraseTurni}}', controlla: 'Percentuale e fascia oraria dal CCNL.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /festiv/i, nome: 'Lavoro festivo / festività', cat: 'competenza', cosa: 'Lavoro prestato in giorno festivo: paga maggiorata (spesso +20% ÷ +60%) o riposo compensativo. Se la festività NON è lavorata e cade in giorno lavorativo, va comunque retribuita. {{fraseTurni}}', controlla: 'Esempio: con una paga oraria di 10 €, una maggiorazione del 20% porta la tariffa a 12 €. Verifica la percentuale del tuo CCNL.', fonti: ['cnel', 'bilancio2026'] },
   { re: /domenical/i, nome: 'Lavoro domenicale', cat: 'competenza', cosa: 'Nel turismo/commercio la domenica può essere giorno lavorativo ordinario con riposo compensativo in settimana: la maggiorazione NON è sempre dovuta e cambia molto tra CCNL (e tra livelli).', controlla: 'Cerca “lavoro domenicale” nel tuo CCNL: se prevede maggiorazione e in busta non c’è, chiedi spiegazioni.' },
   { re: /ferie/i, nome: 'Ferie', cat: 'competenza', cosa: 'Ferie godute o indennità ferie (quest’ultima legittima solo a fine rapporto).', controlla: 'Minimo di legge: 4 settimane/anno. Controlla il saldo nei Ratei.' },
   { re: /permesso.*(?:104|handicap)|legge\s*104|donazione\s+sangue|congedo\s+matrimonial|permesso\s+studio/i, nome: 'Permesso tutelato', cat: 'competenza', cosa: 'Assenza retribuita prevista dalla legge o dal CCNL, ad esempio L. 104, donazione sangue, matrimonio o studio.', controlla: 'Verifica giornate/ore, causale e corretta copertura contributiva.' },
@@ -442,7 +518,7 @@ const VOCI_PATTERN = [
   { re: /scatt.*anzianit/i, nome: 'Scatti di anzianità', cat: 'competenza', cosa: 'Aumenti automatici ogni 2-3 anni di permanenza (numero massimo e importi da CCNL).', controlla: 'Data del prossimo scatto spesso stampata sul cedolino: segnala se passa senza aumento.' },
   { re: /contingenza/i, nome: 'Indennità di contingenza', cat: 'competenza', cosa: 'Vecchia indennità di adeguamento al costo della vita, congelata dal 1992; in molti CCNL è “conglobata” nella paga base.', controlla: '' },
   { re: /\bedr\b/i, nome: 'E.D.R.', cat: 'competenza', cosa: 'Elemento Distinto della Retribuzione (10,33 €/mese del 1992, o importi specifici di settore).', controlla: '' },
-  { re: /indennit[aà].*(?:turno|turnistica)|(?:turno|turnistica).*indennit/i, nome: 'Indennità di turno', cat: 'competenza', cosa: 'Compenso collegato al lavoro organizzato su turni. Può essere fisso oppure calcolato per ore o giornate.', controlla: 'Importo e condizioni dipendono dal CCNL o dall’accordo aziendale.' },
+  { re: /indennit[aà].*(?:turno|turnistica)|(?:turno|turnistica).*indennit/i, nome: 'Indennità di turno', cat: 'competenza', cosa: 'Compenso collegato al lavoro organizzato su turni. Può essere fisso oppure calcolato per ore o giornate. {{fraseTurni}}', controlla: 'Importo e condizioni dipendono dal CCNL o dall’accordo aziendale.', fonti: ['cnel', 'bilancio2026'] },
   { re: /indennit[aà].*(?:cassa|maneggio\s+denaro)|(?:cassa|maneggio\s+denaro).*indennit/i, nome: 'Indennità di cassa', cat: 'competenza', cosa: 'Compenso per chi gestisce denaro e risponde di eventuali differenze di cassa.', controlla: 'Verifica importo e figure aventi diritto nel CCNL.' },
   { re: /indennit[aà].*(?:funzione|quadro)|(?:funzione|quadro).*indennit/i, nome: 'Indennità di funzione', cat: 'competenza', cosa: 'Elemento aggiuntivo legato al ruolo, alla responsabilità o all’inquadramento.', controlla: 'Controlla se è previsto dal CCNL, da una lettera individuale o da un accordo aziendale.' },
   { re: /reperibilit[aà]|pronta\s+disponibilit[aà]/i, nome: 'Reperibilità', cat: 'competenza', cosa: 'Compenso per il periodo in cui devi essere disponibile a intervenire pur non lavorando continuativamente.', controlla: 'Verifica ore, chiamate effettive e tariffa prevista dal CCNL o dall’accordo aziendale.' },
@@ -486,12 +562,12 @@ const VOCI_PATTERN = [
   { re: /malattia/i, nome: 'Malattia', cat: 'competenza', cosa: 'Indennità INPS + integrazione datore secondo CCNL. In busta la vedi spesso divisa in “c/INPS” e “c/ditta”.', controlla: 'Percentuali di integrazione nell’articolo “malattia” del CCNL.', fonti: ['inpsMalattia', 'cnel'] },
   { re: /maternit|congedo|parentale/i, nome: 'Maternità/congedi', cat: 'competenza', cosa: 'Indennità INPS spesso integrata dal CCNL; durata e percentuale dipendono dal tipo di congedo e dalla legge vigente.', controlla: 'Distingui maternità obbligatoria, paternità e congedo parentale; non hanno la stessa percentuale.', fonti: ['inpsCongedi', 'cnel'] },
   { re: /infortun/i, nome: 'Infortunio (INAIL)', cat: 'competenza', cosa: 'Indennità INAIL per l’assenza dovuta a infortunio, con eventuale integrazione del datore prevista dal CCNL.', controlla: 'Verifica giorni, denuncia dell’evento e distinzione tra quota INAIL e integrazione aziendale.', fonti: ['inail', 'cnel'] },
-  { re: /mensa|buoni\s*pasto|ticket/i, nome: 'Buoni pasto / mensa', cat: 'competenza', cosa: 'Dal 2026 i buoni pasto non concorrono al reddito fino a 4 € al giorno se cartacei e fino a 10 € se elettronici. La parte eccedente entra invece negli imponibili secondo le regole fiscali.', controlla: 'Controlla formato, valore giornaliero e giorni di effettiva spettanza: la soglia è un limite fiscale, non obbliga l’azienda a riconoscere quel valore.', fonti: ['bilancio2026'] },
-  { re: /trasfert|diaria/i, nome: 'Trasferta', cat: 'competenza', cosa: 'Indennità esente entro 46,48 €/giorno in Italia (77,47 estero) se fuori dal comune; regole diverse per i “trasfertisti”.', controlla: '' },
+  { re: /mensa|buoni\s*pasto|ticket/i, nome: 'Buoni pasto / mensa', cat: 'competenza', cosa: 'I buoni pasto non sono tassati fino a {{buonoCartaceo}} al giorno se cartacei e fino a {{buonoElettronico}} se elettronici. Solo la parte che supera il limite entra negli imponibili.', controlla: 'Controlla formato, valore giornaliero e giorni di effettiva spettanza: la soglia è un limite fiscale, non obbliga l’azienda a riconoscere quel valore.', fonti: ['bilancio2026'] },
+  { re: /trasfert|diaria/i, nome: 'Trasferta', cat: 'competenza', cosa: 'Compenso per il lavoro fuori dal comune della tua sede. Non è tassato fino a {{trasfertaItalia}} al giorno in Italia e {{trasfertaEstero}} all’estero; il limite si riduce se vitto o alloggio sono rimborsati a parte.', controlla: 'Conta i giorni di trasferta e confronta l’importo al giorno con il limite esente.', fonti: ['adeTrasferte'] },
   { re: /rimborso\s+spese|rimb\.?\s*spese|rimborso\s+(?:km|chilometr)/i, nome: 'Rimborso spese', cat: 'competenza', cosa: 'Restituzione di spese sostenute per lavoro. Può non essere imponibile se documentata e trattata secondo le regole fiscali.', controlla: 'Confronta importo, nota spese e giustificativi.' },
-  { re: /fringe\s*benefit|benefit\s+in\s+natura|auto\s+aziendale/i, nome: 'Fringe benefit', cat: 'dato', cosa: 'Valore fiscale di beni o servizi concessi dall’azienda, come auto, alloggio o utenze. Può aumentare imponibile e contributi anche senza essere denaro pagato nel netto.', controlla: 'Verifica il valore convenzionale e la soglia di esenzione dell’anno.' },
-  { re: /welfare/i, nome: 'Welfare aziendale', cat: 'competenza', cosa: 'Beni e servizi esenti entro i limiti annui dei fringe benefit fissati dalla legge di bilancio (soglie più alte per chi ha figli).', controlla: 'La soglia cambia di anno in anno: verificala.', fonti: ['ade'] },
-  { re: /premio|risultato|produzion/i, nome: 'Premio di risultato', cat: 'competenza', cosa: 'Per premi di produttività e partecipazione agli utili erogati nel 2026 e 2027, l’imposta sostitutiva è dell’1% entro 5.000 €, se ricorrono tutte le condizioni di legge. Non ogni bonus aziendale è automaticamente agevolato.', controlla: 'Verifica accordo aziendale o territoriale depositato, obiettivi misurabili e reddito di lavoro dipendente dell’anno precedente non superiore a 80.000 €.', fonti: ['bilancio2026'] },
+  { re: /fringe\s*benefit|benefit\s+in\s+natura|auto\s+aziendale/i, nome: 'Fringe benefit', cat: 'dato', cosa: 'Valore fiscale di beni o servizi concessi dall’azienda, come auto, alloggio o utenze. Può aumentare imponibile e contributi anche senza essere denaro pagato nel netto.', controlla: 'Verifica il valore convenzionale. Se il totale dell’anno supera {{fringe}} ({{fringeFigli}} con figli a carico) diventa tassato tutto, non solo la parte in più.', fonti: ['adeFringe'] },
+  { re: /welfare/i, nome: 'Welfare aziendale', cat: 'competenza', cosa: 'Beni e servizi dati dall’azienda al posto di denaro. Alcuni, come i buoni acquisto, non sono tassati entro il limite annuo dei fringe benefit: {{fringe}}, oppure {{fringeFigli}} con figli a carico.', controlla: 'Somma tutti i benefit dell’anno: se superi il limite viene tassato tutto il valore.', fonti: ['adeFringe'] },
+  { re: /premio|risultato|produzion/i, nome: 'Premio di risultato', cat: 'competenza', cosa: 'Compenso legato ai risultati dell’azienda o del reparto. Per i premi pagati {{premioPeriodo}} l’imposta è {{premioAliquota}} invece dell’IRPEF, fino a {{premioTetto}}, se ricorrono tutte le condizioni di legge. Non ogni bonus aziendale è automaticamente agevolato.', controlla: 'Verifica accordo aziendale o territoriale depositato, obiettivi misurabili e reddito di lavoro dipendente dell’anno precedente non superiore a {{premioReddito}}.', fonti: ['bilancio2026'] },
   { re: /provvig|commissioni|incentiv/i, nome: 'Provvigioni o incentivi', cat: 'competenza', cosa: 'Compenso variabile collegato a vendite, obiettivi o risultati individuali.', controlla: 'Confronta il calcolo con il piano incentivi o l’accordo scritto.' },
   { re: /una\s*tantum/i, nome: 'Una tantum', cat: 'competenza', cosa: 'Erogazione arretrata prevista dal rinnovo del CCNL per coprire il periodo senza contratto.', controlla: 'Importi e rate sono scritti nell’accordo di rinnovo.' },
   { re: /vacanza\s+contrattuale|i\.?v\.?c\.?/i, nome: 'Indennità di vacanza contrattuale', cat: 'competenza', cosa: 'Importo temporaneo riconosciuto quando un CCNL è scaduto e il rinnovo non è ancora stato definito.', controlla: 'Verifica decorrenza e percentuale nell’accordo o nelle comunicazioni di rinnovo.' },
@@ -729,8 +805,13 @@ function completaSpiegazioneVoce(info) {
   return Object.assign({}, info, { cosa: `${cosa}${cosa ? ' ' : ''}Perché compare: ${perche}` });
 }
 
-function classificaVoce(voce) {
-  return completaSpiegazioneVoce(classificaVoceBase(voce));
+function classificaVoce(voce, anno) {
+  const info = completaSpiegazioneVoce(classificaVoceBase(voce));
+  if (!/\{\{/.test(`${info.cosa} ${info.controlla}`)) return info;
+  return Object.assign({}, info, {
+    cosa: testoAnno(info.cosa, anno), controlla: testoAnno(info.controlla, anno),
+    annoRegole: annoRegole(anno), // la persona deve sapere di che anno sono i numeri
+  });
 }
 
 /* ---------- Consigli: oggettivi, con versione in parole semplici ----------
@@ -742,17 +823,21 @@ const CONSIGLI = [
     testo: [
       'La situazione oggi: se nel riquadro TFR del cedolino la casella “TFR a fondi” è vuota, il tuo TFR resta in azienda. Entrambe le opzioni sono legittime: qui trovi cosa cambia, così decidi con i fatti.',
       'Se resta in azienda: cresce ogni anno dell’1,5% + 75% dell’inflazione (rendimento garantito per legge, di solito basso). Lo ricevi quando finisce il rapporto di lavoro. È tassato con la tua aliquota IRPEF media (in genere dal 23% in su). Dopo 8 anni di servizio puoi chiedere un anticipo fino al 70% per casa o spese sanitarie. Da sapere: per l’azienda il tuo TFR è liquidità a basso costo, quindi ha un interesse concreto a che tu lo lasci lì. Se l’azienda fallisce, il TFR è comunque protetto dal Fondo di Garanzia INPS (con tempi non brevi).',
-      'Se va al fondo negoziale di categoria (es. Fon.Te. per turismo e commercio): 1) aderendo con il contributo minimo a tuo carico (0,55% nel turismo), il datore è obbligato per contratto ad aggiungere un suo contributo (0,55% nel turismo, 1,55% nel commercio): è retribuzione aggiuntiva che senza adesione non ricevi. 2) Alla fine la tassazione è più bassa: 15%, che scende fino al 9% dopo 35 anni di iscrizione. 3) I tuoi versamenti volontari sono deducibili fino a 5.164,57 € l’anno. 4) In cambio: il rendimento dipende dai mercati (il comparto garantito rende poco; gli altri oscillano), i soldi restano vincolati fino alla pensione salvo anticipi (75% per spese sanitarie in qualsiasi momento; 75% prima casa e 30% libero dopo 8 anni), e la scelta di conferire il TFR non è reversibile (puoi cambiare fondo, non tornare al TFR in azienda).',
+      'Se va al fondo negoziale di categoria (es. Fon.Te. per turismo e commercio): 1) aderendo con il contributo minimo a tuo carico (0,55% nel turismo), il datore è obbligato per contratto ad aggiungere un suo contributo (0,55% nel turismo, 1,55% nel commercio): è retribuzione aggiuntiva che senza adesione non ricevi. 2) Alla fine la tassazione è più bassa: 15%, che scende fino al 9% dopo 35 anni di iscrizione. 3) I tuoi versamenti volontari sono deducibili fino a {{deduzioneFondi}} l’anno. 4) In cambio: il rendimento dipende dai mercati (il comparto garantito rende poco; gli altri oscillano), i soldi restano vincolati fino alla pensione salvo anticipi (75% per spese sanitarie in qualsiasi momento; 75% prima casa e 30% libero dopo 8 anni), e la scelta di conferire il TFR non è reversibile (puoi cambiare fondo, non tornare al TFR in azienda).',
       'Come decidere: sul comparatore COVIP confronta costi (indicatore ISC) e rendimenti storici del fondo del tuo CCNL con la rivalutazione del TFR. Nota di contesto: i fondi negoziali di categoria hanno in media costi molto più bassi dei fondi pensione proposti da banche e assicurazioni.',
     ],
     semplice: 'Il TFR è una parte di stipendio messa da parte, che ricevi quando lasci il lavoro. Puoi lasciarla in azienda o mandarla a un fondo pensione di categoria. In azienda: soldi garantiti, li prendi quando cambi lavoro, ma crescono poco e ci paghi più tasse. Nel fondo: l’azienda è obbligata ad aggiungere soldi suoi (nel turismo circa lo 0,55% in più della paga) e alla fine paghi meno tasse, ma i soldi restano bloccati fino alla pensione (con alcune eccezioni per salute e prima casa) e la scelta non si può annullare. Nessuna delle due è “sbagliata”: dipende se preferisci soldi disponibili prima o di più alla pensione.',
-    fonti: ['covip', 'fonte', 'inps', 'normattiva'],
+    fonti: ['lavoroFondiFisco', 'covip', 'fonte', 'inps', 'normattiva'],
   },
   {
-    id: 'silenzio-assenso', titolo: 'TFR e silenzio-assenso: i primi 6 mesi contano',
-    testo: [ 'Nei primi 6 mesi da un’assunzione puoi scegliere per iscritto (modulo TFR2) dove destinare il TFR. Se non compili nulla, la legge applica il silenzio-assenso: il TFR che matura da quel momento va automaticamente al fondo negoziale del settore. Cosa cambia: con la scelta esplicita decidi tu; con il silenzio decide il meccanismo automatico, e il conferimento al fondo non è reversibile. Se sul cedolino vedi “TFR a fondi” e non ricordi di aver scelto, chiedi all’ufficio del personale copia del modulo.' ],
-    semplice: 'Quando vieni assunto hai 6 mesi per dire dove vuoi il TFR (azienda o fondo pensione), con un modulo chiamato TFR2. Se non dici niente, dopo 6 mesi va da solo al fondo pensione del settore, e da lì non si torna indietro. Meglio scegliere consapevolmente che lasciar decidere il caso.',
-    fonti: ['covip', 'inps'],
+    id: 'silenzio-assenso', titolo: 'TFR: se è il tuo primo lavoro hai 60 giorni per scegliere',
+    testo: [
+      'Dal 1° luglio 2026 chi viene assunto per la prima volta è iscritto in automatico al fondo pensione previsto dal suo contratto collettivo. Hai 60 giorni dall’assunzione per cambiare strada: puoi scegliere un altro fondo, oppure rinunciare e lasciare il TFR in azienda. Se non fai nulla, resti iscritto al fondo.',
+      'Se lasci il TFR in azienda puoi cambiare idea più avanti e mandarlo a un fondo. Il contrario di solito non è possibile: il TFR già destinato a un fondo non torna in azienda.',
+      'Se sei stato assunto prima del 1° luglio 2026, o avevi già lavorato altrove, valgono regole diverse: chiedi all’ufficio del personale quale scelta risulta a tuo nome e una copia del modulo.',
+    ],
+    semplice: 'È il tuo primo lavoro e ti hanno assunto dal 1° luglio 2026 in poi? Hai 60 giorni per decidere dove va la tua liquidazione (TFR). Se non dici niente, va a un fondo pensione. Se vuoi lasciarla in azienda, devi dirlo entro quei 60 giorni.',
+    fonti: ['lavoroPrevidenza', 'covip'],
   },
   {
     id: 'controlla-annualmente', titolo: 'I 4 controlli da fare una volta l’anno (circa 30 minuti)',
@@ -838,7 +923,7 @@ const GLOSSARIO = {
   lordo: { nome: 'Lordo', testo: 'La paga prima di togliere tasse e contributi. È il numero di cui si parla nei contratti e negli annunci di lavoro.' },
   netto: { nome: 'Netto', testo: 'Quello che ti arriva davvero in banca a fine mese, dopo aver tolto tasse e contributi dal lordo.' },
   imponibile: { nome: 'Imponibile', testo: 'La parte di paga su cui si calcola una tassa o un contributo. Ce ne sono diversi: quello INPS (per i contributi) e quello IRPEF (per le tasse), leggermente differenti tra loro.' },
-  contributi: { nome: 'Contributi (INPS)', testo: 'Soldi versati all’INPS per costruire la tua pensione e per le tutele: malattia, maternità, disoccupazione. In busta ne paghi tu una parte (circa il 9,19% dell’imponibile); un’altra parte, più grande, la paga l’azienda e non la vedi in busta.' },
+  contributi: { nome: 'Contributi (INPS)', testo: 'Soldi versati all’INPS per costruire la tua pensione e per le tutele: malattia, maternità, disoccupazione. In busta ne paghi tu una parte (circa il {{ivs}} dell’imponibile); un’altra parte, più grande, la paga l’azienda e non la vedi in busta.' },
   irpef: { nome: 'IRPEF', testo: 'La tassa sul reddito delle persone. Si paga “a scaglioni”: le prime fasce di reddito pagano una percentuale più bassa, le fasce sopra pagano di più. Il datore la trattiene ogni mese e la versa allo Stato per te.' },
   detrazione: { nome: 'Detrazione', testo: 'Uno sconto sulle tasse. Chi lavora come dipendente ha diritto a una detrazione che riduce l’IRPEF da pagare; più il reddito è basso, più lo sconto è grande.' },
   tfr: { nome: 'TFR (liquidazione)', testo: 'Una parte di stipendio che viene messa da parte ogni mese (circa una mensilità all’anno) e che ricevi quando il rapporto di lavoro finisce — oppure che puoi destinare a un fondo pensione. Cresce nel tempo con una rivalutazione.' },
@@ -873,3 +958,11 @@ const GLOSSARIO = {
   cu: { nome: 'Certificazione Unica (CU)', testo: 'Il documento che il datore ti consegna ogni anno (entro marzo) con il riepilogo di quanto hai guadagnato e quante tasse hai pagato l’anno prima. Serve per la dichiarazione dei redditi.' },
   qualifica: { nome: 'Qualifica', testo: 'La categoria legale del tuo rapporto: operaio, impiegato, quadro o dirigente. Sul cedolino spesso è abbreviata (IMP = impiegato, OPE = operaio).' },
 };
+
+/* Guide e glossario non appartengono a una busta precisa: usano l'ultimo anno in archivio. */
+for (const legge of LEGGE) legge.testo = testoAnno(legge.testo);
+for (const consiglio of CONSIGLI) {
+  consiglio.testo = consiglio.testo.map(paragrafo => testoAnno(paragrafo));
+  consiglio.semplice = testoAnno(consiglio.semplice);
+}
+for (const voce of Object.values(GLOSSARIO)) voce.testo = testoAnno(voce.testo);

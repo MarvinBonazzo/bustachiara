@@ -17,10 +17,10 @@ vm.createContext(context);
 for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
 vm.runInContext(
   'const esc = value => String(value == null ? "" : value); const recSorted = () => [];\n'
-  + between('function primaFrase', 'const TIPO_CEDOLINO')
+  + between('function fontiHTML', 'const TIPO_CEDOLINO')
   + between('/* ---------- spiegazione voci', '/* ---------- navigazione')
   + between('const isOre = ', 'function testoControlloSemplice')
-  + between('function vociHTML', 'function renderDettaglioCompleto')
+  + between('/* Da dove viene la spiegazione', 'function renderDettaglioCompleto')
   + '\nthis.T = { Parser, vociHTML };',
   context,
 );
@@ -62,5 +62,10 @@ assert.match(group(both, 'trattenute'), /12,50 €/);
 // I soli dati di calcolo, senza importo a favore o a sfavore, restano fuori dalle sezioni in euro.
 const dataOnly = vociHTML({ voci: [{ descrizione: 'Imponibile IRPEF', codice: 'F02000', base: 1500 }], totali: {}, tfr: {}, ratei: {} });
 assert.doesNotMatch(dataOnly, /Imponibile IRPEF/);
+
+// Se le regole dell'anno non sono in archivio la schermata lo dice.
+const future = vociHTML({ periodo: { anno: 2031, mese: 1 }, voci: [{ descrizione: 'Buoni pasto', competenza: 80 }], totali: {}, tfr: {}, ratei: {} });
+assert.match(future, /le regole 2031 non sono ancora nell’app/);
+assert.match(future, /Verifica su:/);
 
 console.log(`OK — schermata Voci: ${checked} importi, nessuno nascosto`);

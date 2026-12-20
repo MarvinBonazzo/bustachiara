@@ -9,14 +9,14 @@ function eseguiControlli(rec, ccnl, storico = []) {
   const F = [];
   const anno = rec.periodo ? rec.periodo.anno : new Date().getFullYear();
   const mese = rec.periodo ? rec.periodo.mese : null;
-  const fisco = FISCO[anno] || FISCO[2026];
-  const annoRegole = FISCO[anno] ? anno : 2026;
+  const regole = annoRegole(anno);
+  const fisco = FISCO[regole];
   const d = rec.derivati || {};
   const t = rec.totali || {};
   const add = (livello, area, titolo, dettaglio, formula, fonti) => F.push({ livello, area, titolo, dettaglio, formula, fonti });
   const near = (a, b, tol) => a != null && b != null && Math.abs(a - b) <= tol;
 
-  if (!FISCO[anno]) add('info', 'Fisco', `Regole fiscali ${anno} non in archivio`, `Uso le regole ${annoRegole}. Le aliquote cambiano con la legge di bilancio di ogni anno: verifica sul sito dell’Agenzia delle Entrate.`, null, ['ade']);
+  if (!FISCO[anno]) add('info', 'Fisco', `Regole fiscali ${anno} non in archivio`, `Uso le regole ${regole}. Le aliquote cambiano con la legge di bilancio di ogni anno: verifica sul sito dell’Agenzia delle Entrate.`, null, ['ade']);
 
   /* --- 1. Quadratura del netto --- */
   if (t.competenze != null && t.trattenute != null && t.netto != null) {
@@ -51,16 +51,16 @@ function eseguiControlli(rec, ccnl, storico = []) {
     const atteso = d.ivs.imponibile * perc / 100;
     if (near(atteso, d.ivs.importo, 0.05)) add('ok', 'Contributi', `Contributo IVS corretto (${fmtEur(perc)}%)`, `${fmtEur(d.ivs.imponibile)} × ${fmtEur(perc)}% = ${fmtEur(atteso)} €.`, null, ['inps']);
     else add('alert', 'Contributi', 'Contributo IVS non torna', `Atteso ${fmtEur(atteso)} € (${fmtEur(d.ivs.imponibile)} × ${fmtEur(perc)}%), trovato ${fmtEur(d.ivs.importo)} €.`, 'IVS = imponibile previdenziale × aliquota', ['inps']);
-    if (d.ivs.perc != null && ![9.19, 9.49].includes(+d.ivs.perc.toFixed(2)))
-      add('warn', 'Contributi', `Aliquota IVS insolita: ${fmtEur(d.ivs.perc)}%`, 'Le aliquote standard a carico del lavoratore sono 9,19% (generalità) o 9,49% (aziende soggette a CIGS). Aliquote diverse esistono (apprendisti 5,84%, settori speciali) ma vale la pena verificare.', null, ['inps']);
-  } else add('info', 'Contributi', 'Contributo IVS non riconosciuto', 'Non ho trovato la voce del contributo pensionistico (IVS/INPS ~9,19%): se manca davvero dal cedolino è molto strano.', null, ['inps']);
+    if (d.ivs.perc != null && ![fisco.ivs, fisco.ivs + fisco.cigs, fisco.ivsApprendisti].some(aliquota => Math.abs(aliquota - d.ivs.perc) < .006))
+      add('warn', 'Contributi', `Aliquota IVS insolita: ${fmtEur(d.ivs.perc)}%`, testoAnno('Le aliquote a carico del lavoratore sono di solito {{ivs}}, {{ivsCigs}} nelle aziende soggette a CIGS e {{ivsApprendisti}} per gli apprendisti. Alcuni settori speciali ne hanno altre: vale la pena verificare.', anno), null, ['inpsAliquote', 'inpsApprendisti']);
+  } else add('info', 'Contributi', 'Contributo IVS non riconosciuto', 'Non ho trovato la voce del contributo pensionistico (IVS/INPS): se manca davvero dal cedolino è molto strano.', null, ['inps']);
 
   /* --- 4. FIS --- */
   if (d.fis && d.fis.perc != null) {
-    const ok = [0.167, 0.267].some(p => Math.abs(d.fis.perc - p) < 0.02);
+    const ok = fisco.fisLavoratore.some(p => Math.abs(d.fis.perc - p) < 0.02);
     add(ok ? 'ok' : 'info', 'Contributi', `Contributo FIS ${fmtEur(d.fis.perc, 3)}%`, ok
       ? 'Quota lavoratore del Fondo di Integrazione Salariale (1/3 dell’aliquota totale): valore nella norma.'
-      : 'Quota FIS diversa dalle tipiche 0,167% / 0,267%: dipende dalla dimensione aziendale, verifica con l’ufficio paghe.', null, ['inps']);
+      : `Quota FIS diversa da quelle tipiche (${fisco.fisLavoratore.map(p => `${fmtEur(p, 3)}%`).join(', ')}): dipende dalla dimensione aziendale, verifica con l’ufficio paghe.`, null, ['inpsFis', 'inpsFisRidotto']);
   }
 
   /* --- 5. Reddito annuo presunto --- */
@@ -75,26 +75,26 @@ function eseguiControlli(rec, ccnl, storico = []) {
 
   /* --- 6. IRPEF lorda --- */
   if (d.imponibileIrpef != null && d.irpefLorda != null) {
-    const attesa = irpefLordaAnnua(annoRegole, d.imponibileIrpef * 12) / 12;
-    if (near(attesa, d.irpefLorda, 3)) add('ok', 'IRPEF', 'IRPEF lorda coerente con gli scaglioni ' + annoRegole, `${fmtEur(d.imponibileIrpef)} € × 12 → imposta annua ÷ 12 = ${fmtEur(attesa)} €. ${fisco.irpefFonte}`, 'IRPEF mese = imposta(imponibile×12) ÷ 12', ['ade']);
+    const attesa = irpefLordaAnnua(regole, d.imponibileIrpef * 12) / 12;
+    if (near(attesa, d.irpefLorda, 3)) add('ok', 'IRPEF', 'IRPEF lorda coerente con gli scaglioni ' + regole, `${fmtEur(d.imponibileIrpef)} € × 12 → imposta annua ÷ 12 = ${fmtEur(attesa)} €. ${fisco.irpefFonte}`, 'IRPEF mese = imposta(imponibile×12) ÷ 12', ['ade']);
     else add('warn', 'IRPEF', 'IRPEF lorda diversa dal ricalcolo', `Ricalcolo: ${fmtEur(attesa)} € — in busta: ${fmtEur(d.irpefLorda)} €. Differenze possono derivare da mensilità aggiuntive nel mese, conguagli o aliquote su reddito presunto diverso. Se la differenza persiste ogni mese, fai controllare il cedolino.`, 'IRPEF mese = imposta(imponibile×12) ÷ 12', ['ade']);
   }
 
   /* --- 7. Detrazioni lavoro dipendente --- */
   if (d.detrazioni != null && redditoPresunto != null) {
-    const attesa = detrazioneLavDip(annoRegole, redditoPresunto) / 12;
+    const attesa = detrazioneLavDip(regole, redditoPresunto) / 12;
     if (near(attesa, d.detrazioni, 15)) add('ok', 'IRPEF', 'Detrazioni lavoro dipendente in linea', `Su reddito presunto ${fmtEur(redditoPresunto, 0)} € (${baseStima}): ≈ ${fmtEur(attesa)} €/mese; in busta ${fmtEur(d.detrazioni)} €. Il conguaglio di dicembre sistema gli scostamenti.`, null, ['ade']);
     else add('info', 'IRPEF', 'Detrazioni diverse dalla stima', `Stima ${fmtEur(attesa)} €/mese su reddito presunto ${fmtEur(redditoPresunto, 0)} €; in busta ${fmtEur(d.detrazioni)} €. Il datore usa un reddito presunto suo: non è un errore di per sé, ma a dicembre controlla il conguaglio.`, 'detrazione art. 13 TUIR rapportata a mese', ['ade']);
   }
 
   /* --- 8. Taglio del cuneo (L. 207/2024) --- */
   if (fisco.bonusL207 && redditoPresunto != null) {
-    const ult = ulterioreDetrazioneL207(annoRegole, redditoPresunto) / 12;
+    const ult = ulterioreDetrazioneL207(regole, redditoPresunto) / 12;
     if (d.ulterioreDetrazione != null) {
       if (near(ult, d.ulterioreDetrazione, 8)) add('ok', 'IRPEF', 'Ulteriore detrazione (taglio cuneo) applicata', `≈ ${fmtEur(ult)} €/mese attesi per reddito ${fmtEur(redditoPresunto, 0)} €; in busta ${fmtEur(d.ulterioreDetrazione)} €.`, null, ['normattiva']);
       else add('info', 'IRPEF', 'Ulteriore detrazione da verificare', `Attesa ≈ ${fmtEur(ult)} €/mese, in busta ${fmtEur(d.ulterioreDetrazione)} €: dipende dal reddito presunto usato dal datore.`, null, ['normattiva']);
     } else if (redditoPresunto <= 20000) {
-      const perc = bonusL207Perc(annoRegole, redditoPresunto);
+      const perc = bonusL207Perc(regole, redditoPresunto);
       add('info', 'IRPEF', 'Bonus cuneo (somma esente)', `Con reddito ≤ 20.000 € spetta una somma esente ≈ ${fmtEur(perc)}% del reddito da lavoro: cercala come voce dedicata in busta.`, null, ['normattiva']);
     }
   }
