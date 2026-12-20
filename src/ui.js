@@ -1760,8 +1760,10 @@ function vociHTML(r) {
     <summary><span class="gruppo-title"><b>${title}</b><small>${sub}</small></span>${totalHtml ? `<b class="gruppo-total">${totalHtml}</b>` : ''}</summary>
     <div class="gruppo-body">${body}</div>
   </details>`;
-  const competenze = entries.filter(e => e.s.cat === 'competenza' && e.v.competenza != null);
-  const trattenute = entries.filter(e => e.s.cat === 'trattenuta' && e.v.trattenuta != null);
+  // Decide la colonna stampata, non la categoria del dizionario: una riga con un
+  // importo non deve mai sparire, nemmeno se l'abbiamo interpretata male.
+  const competenze = entries.filter(e => e.v.competenza != null);
+  const trattenute = entries.filter(e => e.v.trattenuta != null);
   const sum = (list, key) => list.reduce((total, e) => total + Number(e.v[key] || 0), 0);
   const conta = (n) => `${n} ${n === 1 ? 'voce' : 'voci'}`;
   const out = [];
