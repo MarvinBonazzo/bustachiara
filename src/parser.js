@@ -1226,8 +1226,10 @@ const LATO_REGOLE = [
 const ELEMENTO_FISSO_RE = /^(?:PAGA\s+BASE|MINIMO|CONTINGENZA|SUPERMINIMO|SUP\.?\s*ASS|SCATTI|E\.?D\.?R\b|TERZO\s+ELEM)/;
 
 function latoEconomico(description) {
-  const text = plain(description);
-  const rule = LATO_REGOLE.find(item => item.re.test(text));
+  // Stessa pulizia di abbreviazioni ed errori OCR usata per dare un nome alle voci.
+  const texts = [plain(description)];
+  if (typeof normalizzaVoce === 'function') texts.push(normalizzaVoce(description));
+  const rule = LATO_REGOLE.find(item => texts.some(text => item.re.test(text)));
   return rule ? { lato: rule.lato, certo: rule.certo !== false } : { lato: null, certo: false };
 }
 
@@ -1300,7 +1302,19 @@ function risolviLatiIncerti(rec, warnings = []) {
     delete voice.meta.sconosciuta;
   });
   if (unread.length && !near(sum('competenza'), total.competenze)) {
+    rec.meta.righeNonCapite = unread;
     warnings.push(`Non ho capito ${unread.length === 1 ? 'questa riga' : 'queste righe'}: ${unread.slice(0, 4).join(', ')}${unread.length > 4 ? ` e altre ${unread.length - 4}` : ''}. Se sono soldi dati o tolti, aggiungile alle voci.`);
+  }
+}
+
+/* Se la somma delle righe di un lato coincide al centesimo con il totale stampato,
+   quelle righe sono state lette bene: il totale le conferma. */
+function confermaConTotali(rec) {
+  for (const [key, total] of [['competenza', rec.totali.competenze], ['trattenuta', rec.totali.trattenute]]) {
+    const voices = rec.voci.filter(voice => voice[key] != null);
+    if (total == null || !voices.length) continue;
+    if (Math.abs(voices.reduce((sum, voice) => sum + Number(voice[key]), 0) - total) > .05) continue;
+    for (const voice of voices) voice.meta = Object.assign({}, voice.meta, { confidence: Math.max(.8, voice.meta && voice.meta.confidence || 0), confermataDa: 'totali' });
   }
 }
 
@@ -2025,6 +2039,7 @@ function finalizzaRecord(rec, warnings, allLines = null) {
   risolviLatiIncerti(rec, warnings);
   if (allLines) attachVisualEvidence(rec, allLines);
   ripulisciVoci(rec);
+  confermaConTotali(rec);
   annotateFields(rec);
   rec.meta.consistency = valutaCoerenza(rec);
   rec.derivati = derivaIndice(rec);

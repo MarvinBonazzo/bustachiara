@@ -494,104 +494,190 @@ const VOCI_CODICI = {
   'F09150': { nome: 'Rata restituzione trattamento integrativo L. 21/2020', cat: 'trattenuta', cosa: 'Se in un anno hai ricevuto il “bonus 100 €” senza averne pienamente diritto (redditi oltre soglia al conguaglio), la restituzione avviene a rate. È il recupero, non un nuovo bonus.', controlla: 'Confronta col conguaglio di dicembre dell’anno indicato e con la CU.', fonti: ['ade'] },
 };
 
-/* ---------- Dizionario voci: per PAROLE CHIAVE (qualsiasi software paghe) ---------- */
+/* ---------- Dizionario voci: per PAROLE CHIAVE (qualsiasi software paghe) ----------
+   `peso` dice quanto è specifica una regola: 4 = non può essere altro, 3 = concetto
+   preciso, 2 = argomento, 1 = parola generica. Vince il punteggio, non la posizione:
+   aggiungere o spostare una regola non cambia le altre.
+   `cat` è il lato naturale; `doppio: true` = può stare in entrambe le colonne.
+   Ogni regola risponde a quattro domande: cosa, perche, calcolo, controlla. */
 const VOCI_PATTERN = [
-  { re: /^(?:retribuzione|paga|lavoro)\s+(?:ordinaria|normale)|^ore\s+ordinarie|^stipendio(?:\s+base)?$/i, nome: 'Retribuzione ordinaria', cat: 'competenza', cosa: 'È la paga del lavoro ordinario del mese. Può essere calcolata a ore oppure a giornate: quantità × tariffa deve restituire l’importo della riga.', controlla: 'Confronta quantità, tariffa oraria o giornaliera e giorni/ore effettivamente lavorati.' },
-  { re: /magg\.?\s*(?:per\s+)?riposo\s+settimanale|riposo\s+settimanale.*magg/i, nome: 'Maggiorazione per riposo settimanale spostato', cat: 'competenza', cosa: 'Compenso aggiuntivo perché il riposo settimanale non coincide con la domenica o con il giorno normalmente previsto. La percentuale è indicata nella descrizione della voce. {{fraseTurni}}', controlla: 'Dividi la tariffa della maggiorazione per la paga oraria: il risultato deve corrispondere alla percentuale scritta nella voce.', fonti: ['cnel', 'bilancio2026'] },
-  { re: /magg\.?.*festiv|festiv.*maggioraz/i, nome: 'Maggiorazione per lavoro festivo', cat: 'competenza', cosa: 'Compenso per lavoro prestato in festività. Una dicitura “120%” di solito indica una tariffa pari al 120% dell’ordinaria, cioè una maggiorazione effettiva del 20%, salvo diversa regola del CCNL. {{fraseTurni}}', controlla: 'Tariffa della voce ÷ tariffa oraria ordinaria − 1 = percentuale di maggiorazione. Verifica anche eventuale riposo compensativo.', fonti: ['cnel', 'bilancio2026'] },
-  { re: /^festivit[aà]'?$|festivit[aà]\s+retribuit/i, nome: 'Festività retribuita', cat: 'competenza', cosa: 'Retribuzione della giornata festiva. È distinta dall’eventuale maggiorazione per le ore effettivamente lavorate durante la festività.', controlla: 'Controlla il numero di giornate e la tariffa giornaliera.' },
-  { re: /straordinar/i, nome: 'Straordinario', cat: 'competenza', cosa: 'Ore oltre l’orario normale, pagate con maggiorazione fissata dal CCNL (tipicamente +15% ÷ +50%; di più se notturno o festivo).', controlla: 'Verifica la % di maggiorazione sull’articolo “lavoro straordinario” del tuo CCNL. Ricorda il tetto legale medio di 48 ore/settimana.' },
-  { re: /notturn/i, nome: 'Lavoro notturno', cat: 'competenza', cosa: 'Maggiorazione per lavoro in orario notturno (definizione e % nel CCNL; tutele extra nel D.lgs. 66/2003). {{fraseTurni}}', controlla: 'Percentuale e fascia oraria dal CCNL.', fonti: ['cnel', 'bilancio2026'] },
-  { re: /festiv/i, nome: 'Lavoro festivo / festività', cat: 'competenza', cosa: 'Lavoro prestato in giorno festivo: paga maggiorata (spesso +20% ÷ +60%) o riposo compensativo. Se la festività NON è lavorata e cade in giorno lavorativo, va comunque retribuita. {{fraseTurni}}', controlla: 'Esempio: con una paga oraria di 10 €, una maggiorazione del 20% porta la tariffa a 12 €. Verifica la percentuale del tuo CCNL.', fonti: ['cnel', 'bilancio2026'] },
-  { re: /domenical/i, nome: 'Lavoro domenicale', cat: 'competenza', cosa: 'Nel turismo/commercio la domenica può essere giorno lavorativo ordinario con riposo compensativo in settimana: la maggiorazione NON è sempre dovuta e cambia molto tra CCNL (e tra livelli).', controlla: 'Cerca “lavoro domenicale” nel tuo CCNL: se prevede maggiorazione e in busta non c’è, chiedi spiegazioni.' },
-  { re: /ferie/i, nome: 'Ferie', cat: 'competenza', cosa: 'Ferie godute o indennità ferie (quest’ultima legittima solo a fine rapporto).', controlla: 'Minimo di legge: 4 settimane/anno. Controlla il saldo nei Ratei.' },
-  { re: /permesso.*(?:104|handicap)|legge\s*104|donazione\s+sangue|congedo\s+matrimonial|permesso\s+studio/i, nome: 'Permesso tutelato', cat: 'competenza', cosa: 'Assenza retribuita prevista dalla legge o dal CCNL, ad esempio L. 104, donazione sangue, matrimonio o studio.', controlla: 'Verifica giornate/ore, causale e corretta copertura contributiva.' },
-  { re: /permess|par\b|banca\s+ore/i, nome: 'Permessi retribuiti / banca ore', cat: 'competenza', cosa: 'Ore di permesso retribuito, PAR/ROL o recupero dalla banca ore. Di norma riducono il saldo del relativo rateo.', controlla: 'Confronta le ore della voce con le assenze e con il saldo permessi.' },
-  { re: /\brol\b|riduzione orario/i, nome: 'ROL', cat: 'competenza', cosa: 'Permessi retribuiti da riduzione dell’orario di lavoro.', controlla: 'Monte ore annuo dal CCNL (dipende spesso da anzianità e dimensione azienda).' },
-  { re: /ex\s*festiv|festivit.*soppresse/i, nome: 'Ex festività', cat: 'competenza', cosa: 'Permessi che compensano le 4 festività abolite nel 1977 (tipicamente 32 ore/anno).', controlla: 'Se non li vedi maturare nei ratei e il CCNL li prevede, chiedi.' },
-  { re: /tredicesima|13.?ma|13ª/i, nome: 'Tredicesima', cat: 'competenza', cosa: 'Mensilità aggiuntiva di dicembre, prevista da tutti i principali CCNL. Su di essa NON si applicano le detrazioni mensili: per questo a dicembre la tassazione “sembra” più alta.', controlla: 'Se ricevi ratei mensili, a dicembre non arriva l’importo pieno.' },
-  { re: /quattordicesima|14.?ma|14ª/i, nome: 'Quattordicesima', cat: 'competenza', cosa: 'Seconda mensilità aggiuntiva (giugno/luglio), prevista solo da alcuni CCNL (Commercio, Turismo, Trasporti…).', controlla: 'Verifica che il tuo CCNL la preveda e il periodo di maturazione (spesso 1/7–30/6).' },
-  { re: /gratifica\s+natalizia/i, nome: 'Tredicesima / gratifica natalizia', cat: 'competenza', cosa: 'Mensilità aggiuntiva normalmente pagata a dicembre; in alcuni settori è indicata come gratifica natalizia.', controlla: 'Confronta periodo maturato e importo con le regole del CCNL.' },
-  { re: /arretrat|differenz[ae]\s+retributiv|recupero\s+contrattuale/i, nome: 'Arretrati o differenze retributive', cat: 'competenza', cosa: 'Somme riferite a mesi precedenti, spesso dovute a rinnovi contrattuali, correzioni di livello o ricalcoli.', controlla: 'La descrizione dovrebbe indicare il periodo: verifica quantità, imponibilità e cedolini interessati.' },
-  { re: /elemento\s+(?:perequativo|distinto)|e\.d\.r\.?/i, nome: 'Elemento retributivo contrattuale', cat: 'competenza', cosa: 'Elemento fisso o periodico previsto dal contratto collettivo, distinto dalla paga base.', controlla: 'Importo e periodicità devono coincidere con la tabella del CCNL applicato.' },
-  { re: /superminimo|sup\.?\s*ass|assorbibile/i, nome: 'Superminimo', cat: 'competenza', cosa: 'Quota di paga sopra il minimo contrattuale, pattuita individualmente. Se “assorbibile”, gli aumenti del CCNL la riducono invece di sommarsi: l’aumento del rinnovo può non farti crescere il lordo.', controlla: 'BRUTALE: superminimo assorbibile = i futuri aumenti contrattuali li hai già presi. Se firmi un nuovo contratto, chiedi superminimo NON assorbibile.' },
-  { re: /scatt.*anzianit/i, nome: 'Scatti di anzianità', cat: 'competenza', cosa: 'Aumenti automatici ogni 2-3 anni di permanenza (numero massimo e importi da CCNL).', controlla: 'Data del prossimo scatto spesso stampata sul cedolino: segnala se passa senza aumento.' },
-  { re: /contingenza/i, nome: 'Indennità di contingenza', cat: 'competenza', cosa: 'Vecchia indennità di adeguamento al costo della vita, congelata dal 1992; in molti CCNL è “conglobata” nella paga base.', controlla: '' },
-  { re: /\bedr\b/i, nome: 'E.D.R.', cat: 'competenza', cosa: 'Elemento Distinto della Retribuzione (10,33 €/mese del 1992, o importi specifici di settore).', controlla: '' },
-  { re: /indennit[aà].*(?:turno|turnistica)|(?:turno|turnistica).*indennit/i, nome: 'Indennità di turno', cat: 'competenza', cosa: 'Compenso collegato al lavoro organizzato su turni. Può essere fisso oppure calcolato per ore o giornate. {{fraseTurni}}', controlla: 'Importo e condizioni dipendono dal CCNL o dall’accordo aziendale.', fonti: ['cnel', 'bilancio2026'] },
-  { re: /indennit[aà].*(?:cassa|maneggio\s+denaro)|(?:cassa|maneggio\s+denaro).*indennit/i, nome: 'Indennità di cassa', cat: 'competenza', cosa: 'Compenso per chi gestisce denaro e risponde di eventuali differenze di cassa.', controlla: 'Verifica importo e figure aventi diritto nel CCNL.' },
-  { re: /indennit[aà].*(?:funzione|quadro)|(?:funzione|quadro).*indennit/i, nome: 'Indennità di funzione', cat: 'competenza', cosa: 'Elemento aggiuntivo legato al ruolo, alla responsabilità o all’inquadramento.', controlla: 'Controlla se è previsto dal CCNL, da una lettera individuale o da un accordo aziendale.' },
-  { re: /reperibilit[aà]|pronta\s+disponibilit[aà]/i, nome: 'Reperibilità', cat: 'competenza', cosa: 'Compenso per il periodo in cui devi essere disponibile a intervenire pur non lavorando continuativamente.', controlla: 'Verifica ore, chiamate effettive e tariffa prevista dal CCNL o dall’accordo aziendale.' },
-  { re: /disagio|rischio|nociv|alta\s+montagna|sottosuolo/i, nome: 'Indennità di disagio o rischio', cat: 'competenza', cosa: 'Compenso aggiuntivo legato a condizioni di lavoro particolari o gravose.', controlla: 'La causale e l’importo devono derivare dal CCNL o da un accordo aziendale.' },
-  { re: /indennit[aà]\s+(?:generica|contrattuale|aziendale)|(?:ind\.?|indennit[aà])\s+(?:speciale|professionale|posizione)/i, nome: 'Indennità contrattuale o aziendale', cat: 'competenza', cosa: 'Compenso aggiuntivo previsto dal CCNL, da un accordo aziendale o dalla lettera individuale.', controlla: 'Cerca la stessa denominazione nel contratto o nell’accordo e verifica se l’importo è fisso o legato a ore/giorni.' },
-  { re: /preavviso|indennit[aà]\s+sostitutiva/i, nome: 'Indennità o trattenuta di preavviso', cat: 'dato', cosa: 'Somma collegata al mancato periodo di preavviso alla cessazione: può essere a credito o a debito secondo chi recede e perché.', controlla: 'Verifica durata prevista dal CCNL, data di cessazione e lato della colonna in cui compare.' },
-  { re: /\bcigs\b|cassa\s+integrazione\s+straordinaria/i, nome: 'Contributo CIGS', cat: 'trattenuta', cosa: 'Quota per la cassa integrazione straordinaria, applicabile ai settori e alle aziende soggetti alla relativa disciplina.', controlla: 'Controlla imponibile e aliquota esposta; la presenza dipende da settore e dimensione aziendale.', fonti: ['inps'] },
-  { re: /\bfis\b|integrazione salariale/i, nome: 'Contributo FIS', cat: 'trattenuta', cosa: 'Ammortizzatore per aziende senza CIG ordinaria; 1/3 dell’aliquota è a tuo carico.', controlla: 'Controlla imponibile, aliquota e campo di applicazione del fondo.', fonti: ['inpsFis'] },
-  { re: /\b(?:INPS|IVS)\b|f\.?p\.?l\.?d|contribut.*inps/i, nome: 'Contributi INPS (IVS)', cat: 'trattenuta', cosa: 'Il tuo contributo previdenziale, normalmente destinato in gran parte alla pensione. L’aliquota dipende da settore, qualifica e tipo di rapporto.', controlla: 'Imponibile × aliquota. Controlla una volta l’anno l’estratto conto: periodi e retribuzioni devono comparire.', fonti: ['inpsEstratto'] },
-  { re: /contributo\s+(?:solidariet[aà]|aggiuntivo)|solidariet[aà]\s+previdenziale/i, nome: 'Contributo previdenziale aggiuntivo', cat: 'trattenuta', cosa: 'Contributo aggiuntivo o di solidarietà previsto per particolari fondi, imponibili o categorie di lavoratori.', controlla: 'Verifica base, aliquota e riferimento normativo indicato dal gestionale.', fonti: ['inps'] },
-  { re: /ente\s*bil(?:at)?\.?|e\.?b\.?t|ebt/i, nome: 'Ente bilaterale', cat: 'trattenuta', cosa: 'Contributo all’ente paritetico territoriale del settore: finanzia sussidi, formazione e integrazioni. Spesso esiste anche una quota a carico dell’azienda.', controlla: 'Gli enti bilaterali del turismo/commercio possono erogare prestazioni e sussidi: verifica a quale ente sei iscritto.' },
-  { re: /fondo\s*(fast|est|sani|salute)|metasalute|sanimoda|cadiprof|faschim|fasa\b|sanilog|asim|san\.?arti/i, nome: 'Sanità integrativa', cat: 'trattenuta', cosa: 'Fondo sanitario del CCNL: rimborsa visite, diagnostica, ticket secondo il nomenclatore del fondo.', controlla: 'Registrati sul sito del fondo e usalo: se non lo usi, sono soldi persi.' },
-  { re: /fon\.?te|cometa|fonchim|alifond|previmoda|prevedi|telemaco|byblos|previambiente|fondapi|fontemp|previdenza compl|fondo pens/i, nome: 'Fondo pensione negoziale', cat: 'trattenuta', cosa: 'Il tuo versamento al fondo pensione di categoria (+ quota datore + eventuale TFR). La quota a tuo carico è deducibile: riduce l’IRPEF.', controlla: 'Verifica sul sito del fondo che i versamenti arrivino (estratto conto annuale).', fonti: ['covip'] },
-  /* Le addizionali devono precedere il pattern IRPEF generico: molti cedolini
-     scrivono "Addizionale regionale IRPEF" o "comunale IRPEF". */
-  { re: /addiz(?:ionale|\.)?\s*(?:region|reg\.)/i, nome: 'Addizionale regionale', cat: 'trattenuta', cosa: 'Imposta regionale sull’imponibile dell’anno precedente, normalmente trattenuta a rate.', controlla: 'L’anno scritto nella voce indica il periodo fiscale a cui si riferisce.', fonti: ['finanze'] },
-  { re: /addiz(?:ionale|\.)?\s*(?:comun|com\.)/i, nome: 'Addizionale comunale', cat: 'trattenuta', cosa: 'Imposta comunale: saldo dell’anno precedente e/o acconto dell’anno corrente, trattenuti a rate.', controlla: 'Controlla Comune di domicilio fiscale, aliquota e soglia di esenzione nell’elenco ufficiale.', fonti: ['finanzeComune'] },
-  { re: /trattamento\s*integrativo|l\.?\s*21\/2020|bonus\s*irpef|ex\s*bonus\s*renzi/i, nome: 'Trattamento integrativo', cat: 'competenza', cosa: 'Beneficio fiscale riconosciuto in base al reddito; il datore lo anticipa usando il reddito annuo presunto.', controlla: 'Se il reddito effettivo supera le condizioni, il conguaglio può recuperarlo in tutto o in parte.', fonti: ['adeLavoro'] },
-  { re: /imponibile.*irpef|irpef.*imponibile/i, nome: 'Imponibile IRPEF', cat: 'dato', cosa: 'Base fiscale sulla quale vengono calcolate l’IRPEF lorda e le relative ritenute.', controlla: 'Confronta competenze fiscalmente imponibili e contributi deducibili.', fonti: ['adeLavoro'] },
-  { re: /irpef\s+lord|imposta\s+lorda/i, nome: 'IRPEF lorda', cat: 'dato', cosa: 'Imposta teorica prima di applicare detrazioni, crediti e conguagli.', controlla: 'Scaglioni dell’anno applicati al reddito presunto o progressivo.', fonti: ['adeLavoro'] },
-  { re: /detrazion/i, nome: 'Detrazioni', cat: 'dato', cosa: 'Sconti d’imposta (lavoro dipendente e, nei casi previsti, familiari a carico) calcolati sul reddito presunto.', controlla: 'Controlla i giorni spettanti e i dati comunicati al datore; il conguaglio corregge la stima annuale.', fonti: ['adeLavoro'] },
-  { re: /irpef/i, nome: 'IRPEF', cat: 'trattenuta', cosa: 'Imposta sul reddito trattenuta alla fonte dal datore come sostituto d’imposta.', controlla: 'Confronta imponibile, imposta lorda, detrazioni e ritenuta; la CU riepiloga i valori annuali.', fonti: ['adeLavoro'] },
-  { re: /stipendio\s+tabellare|minimo\s+(?:tabellare|contrattuale)|paga\s+base|base\s+conglobata/i, nome: 'Stipendio tabellare / paga base', cat: 'competenza', cosa: 'Parte fissa stabilita dal CCNL per livello, qualifica o fascia economica.', controlla: 'Confronta livello, percentuale part-time e tabella economica vigente del contratto.' },
-  { re: /retribuzione\s+professionale\s+docent|\bRPD\b/i, nome: 'Retribuzione professionale docenti (RPD)', cat: 'competenza', cosa: 'Compenso fisso accessorio previsto per il personale docente del comparto scuola.', controlla: 'Importo legato ad anzianità e durata del rapporto; nei contratti brevi può essere proporzionato.' },
-  { re: /compenso\s+individuale\s+accessorio|\bCIA\b/i, nome: 'Compenso individuale accessorio (CIA)', cat: 'competenza', cosa: 'Voce accessoria fissa del personale ATA e di altre qualifiche pubbliche.', controlla: 'Verifica qualifica, fascia e mesi/giorni retribuiti.' },
-  { re: /indennit[aà]\s+di\s+amministrazione|indennit[aà]\s+di\s+ente/i, nome: 'Indennità di amministrazione o ente', cat: 'competenza', cosa: 'Voce accessoria del pubblico impiego collegata all’amministrazione di appartenenza.', controlla: 'Importo e tredicesima dipendono dal comparto e dalla posizione economica.' },
-  { re: /indennit[aà]\s+di\s+disponibilit[aà]|mancata\s+missione/i, nome: 'Indennità di disponibilità', cat: 'competenza', cosa: 'Compenso previsto nella somministrazione per i periodi in cui il lavoratore resta disponibile tra una missione e l’altra.', controlla: 'Verifica giorni coperti e importo previsto dal contratto di somministrazione.' },
-  { re: /fondo\s+credito|gestione\s+credito|enpdep|opera\s+previdenza|inpdap|cpdel|cps|ctps/i, nome: 'Ritenuta previdenziale del pubblico impiego', cat: 'trattenuta', cosa: 'Contributo previdenziale o assistenziale tipico dei dipendenti pubblici, esposto separatamente nel cedolino NoiPA.', controlla: 'Base e aliquota cambiano secondo cassa, comparto e regime TFS/TFR.', fonti: ['inps'] },
-  { re: /lavoro\s+supplementare|ore\s+supplementari/i, nome: 'Lavoro supplementare part-time', cat: 'competenza', cosa: 'Ore lavorate oltre l’orario part-time pattuito ma entro l’orario normale del full-time.', controlla: 'Quantità e maggiorazione onnicomprensiva dipendono dal CCNL.' },
-  { re: /terzo\s+elemento|elemento\s+provinciale|salario\s+provinciale/i, nome: 'Elemento retributivo territoriale', cat: 'competenza', cosa: 'Quota prevista da contratto provinciale o territoriale, frequente in agricoltura, edilizia e artigianato.', controlla: 'Verifica tabella della provincia e qualifica applicata.' },
-  { re: /accantonamento.*cassa\s+edile|cassa\s+edile.*accanton|gratifica\s+natalizia\s+e\s+ferie|\bGNF\b/i, nome: 'Accantonamento Cassa Edile ferie e gratifica', cat: 'dato', cosa: 'Quota che l’impresa versa alla Cassa Edile per ferie e gratifica natalizia degli operai.', controlla: 'Non è una normale trattenuta persa: verifica accrediti e liquidazioni sul prospetto della Cassa Edile.' },
-  { re: /anzianit[aà]\s+professionale\s+edile|\bAPE\b/i, nome: 'Anzianità professionale edile (APE)', cat: 'competenza', cosa: 'Prestazione della Cassa Edile collegata alle ore lavorate e all’anzianità nel settore.', controlla: 'Controlla la posizione presso la Cassa Edile territoriale.' },
-  { re: /elemento\s+variabile\s+della\s+retribuzione|\bEVR\b/i, nome: 'Elemento variabile della retribuzione (EVR)', cat: 'competenza', cosa: 'Premio territoriale/aziendale tipico dell’edilizia, legato a indicatori di produttività.', controlla: 'Percentuale e periodo sono stabiliti dagli accordi territoriali.' },
-  { re: /vitto\s+e\s+alloggio|indennit[aà]\s+sostitutiva\s+(?:vitto|alloggio)/i, nome: 'Vitto e alloggio / indennità sostitutiva', cat: 'competenza', cosa: 'Valore convenzionale o indennità sostitutiva tipica del lavoro domestico e dei rapporti con convivenza.', controlla: 'Usa i valori convenzionali annuali del CCNL lavoro domestico.' },
-  { re: /cassa\s*colf|cas\.sa\.colf/i, nome: 'Contributo CAS.SA.COLF', cat: 'trattenuta', cosa: 'Contributo alla cassa sanitaria e assistenziale del lavoro domestico.', controlla: 'Verifica ore contributive e quota ripartita tra datore e lavoratore.' },
-  { re: /rateo.*(?:ferie|tredicesima|quattordicesima)|(?:ferie|13|14).*(?:rateo|maturat)/i, nome: 'Rateo maturato o liquidato', cat: 'competenza', cosa: 'Quota mensile di ferie o mensilità aggiuntiva maturata e, se presente in competenza, pagata nel mese.', controlla: 'Distingui il solo dato di maturazione dall’importo effettivamente liquidato.' },
-  { re: /giornat[ae]\s+(?:ordinarie|lavorate)|ore\s+effettive/i, nome: 'Lavoro ordinario a giornate/ore', cat: 'competenza', cosa: 'Retribuzione del lavoro ordinario calcolata sulle presenze del periodo.', controlla: 'Quantità × tariffa deve coincidere con l’importo.' },
-  { re: /assegno\s*unico|\banf\b|assegni\s*familiari/i, nome: 'Assegno unico / ANF', cat: 'competenza', cosa: 'Dal 2022 l’Assegno Unico per i figli lo paga DIRETTAMENTE l’INPS (domanda su inps.it), non passa più dalla busta. In busta restano solo vecchi ANF residuali.', controlla: '', fonti: ['inps'] },
-  /* "Carenza malattia" è una causale più specifica di "malattia". */
-  { re: /carenza/i, nome: 'Carenza malattia', cat: 'competenza', cosa: 'Sono i primi giorni di malattia, non indennizzati dall’INPS e pagati dal datore solo secondo le regole del CCNL.', controlla: 'Verifica numero di giorni, percentuale e limite di eventi previsto dal contratto.', fonti: ['inpsMalattia', 'cnel'] },
-  { re: /malattia/i, nome: 'Malattia', cat: 'competenza', cosa: 'Indennità INPS + integrazione datore secondo CCNL. In busta la vedi spesso divisa in “c/INPS” e “c/ditta”.', controlla: 'Percentuali di integrazione nell’articolo “malattia” del CCNL.', fonti: ['inpsMalattia', 'cnel'] },
-  { re: /maternit|congedo|parentale/i, nome: 'Maternità/congedi', cat: 'competenza', cosa: 'Indennità INPS spesso integrata dal CCNL; durata e percentuale dipendono dal tipo di congedo e dalla legge vigente.', controlla: 'Distingui maternità obbligatoria, paternità e congedo parentale; non hanno la stessa percentuale.', fonti: ['inpsCongedi', 'cnel'] },
-  { re: /infortun/i, nome: 'Infortunio (INAIL)', cat: 'competenza', cosa: 'Indennità INAIL per l’assenza dovuta a infortunio, con eventuale integrazione del datore prevista dal CCNL.', controlla: 'Verifica giorni, denuncia dell’evento e distinzione tra quota INAIL e integrazione aziendale.', fonti: ['inail', 'cnel'] },
-  { re: /mensa|buoni\s*pasto|ticket/i, nome: 'Buoni pasto / mensa', cat: 'competenza', cosa: 'I buoni pasto non sono tassati fino a {{buonoCartaceo}} al giorno se cartacei e fino a {{buonoElettronico}} se elettronici. Solo la parte che supera il limite entra negli imponibili.', controlla: 'Controlla formato, valore giornaliero e giorni di effettiva spettanza: la soglia è un limite fiscale, non obbliga l’azienda a riconoscere quel valore.', fonti: ['bilancio2026'] },
-  { re: /trasfert|diaria/i, nome: 'Trasferta', cat: 'competenza', cosa: 'Compenso per il lavoro fuori dal comune della tua sede. Non è tassato fino a {{trasfertaItalia}} al giorno in Italia e {{trasfertaEstero}} all’estero; il limite si riduce se vitto o alloggio sono rimborsati a parte.', controlla: 'Conta i giorni di trasferta e confronta l’importo al giorno con il limite esente.', fonti: ['adeTrasferte'] },
-  { re: /rimborso\s+spese|rimb\.?\s*spese|rimborso\s+(?:km|chilometr)/i, nome: 'Rimborso spese', cat: 'competenza', cosa: 'Restituzione di spese sostenute per lavoro. Può non essere imponibile se documentata e trattata secondo le regole fiscali.', controlla: 'Confronta importo, nota spese e giustificativi.' },
-  { re: /fringe\s*benefit|benefit\s+in\s+natura|auto\s+aziendale/i, nome: 'Fringe benefit', cat: 'dato', cosa: 'Valore fiscale di beni o servizi concessi dall’azienda, come auto, alloggio o utenze. Può aumentare imponibile e contributi anche senza essere denaro pagato nel netto.', controlla: 'Verifica il valore convenzionale. Se il totale dell’anno supera {{fringe}} ({{fringeFigli}} con figli a carico) diventa tassato tutto, non solo la parte in più.', fonti: ['adeFringe'] },
-  { re: /welfare/i, nome: 'Welfare aziendale', cat: 'competenza', cosa: 'Beni e servizi dati dall’azienda al posto di denaro. Alcuni, come i buoni acquisto, non sono tassati entro il limite annuo dei fringe benefit: {{fringe}}, oppure {{fringeFigli}} con figli a carico.', controlla: 'Somma tutti i benefit dell’anno: se superi il limite viene tassato tutto il valore.', fonti: ['adeFringe'] },
-  { re: /premio|risultato|produzion/i, nome: 'Premio di risultato', cat: 'competenza', cosa: 'Compenso legato ai risultati dell’azienda o del reparto. Per i premi pagati {{premioPeriodo}} l’imposta è {{premioAliquota}} invece dell’IRPEF, fino a {{premioTetto}}, se ricorrono tutte le condizioni di legge. Non ogni bonus aziendale è automaticamente agevolato.', controlla: 'Verifica accordo aziendale o territoriale depositato, obiettivi misurabili e reddito di lavoro dipendente dell’anno precedente non superiore a {{premioReddito}}.', fonti: ['bilancio2026'] },
-  { re: /provvig|commissioni|incentiv/i, nome: 'Provvigioni o incentivi', cat: 'competenza', cosa: 'Compenso variabile collegato a vendite, obiettivi o risultati individuali.', controlla: 'Confronta il calcolo con il piano incentivi o l’accordo scritto.' },
-  { re: /una\s*tantum/i, nome: 'Una tantum', cat: 'competenza', cosa: 'Erogazione arretrata prevista dal rinnovo del CCNL per coprire il periodo senza contratto.', controlla: 'Importi e rate sono scritti nell’accordo di rinnovo.' },
-  { re: /vacanza\s+contrattuale|i\.?v\.?c\.?/i, nome: 'Indennità di vacanza contrattuale', cat: 'competenza', cosa: 'Importo temporaneo riconosciuto quando un CCNL è scaduto e il rinnovo non è ancora stato definito.', controlla: 'Verifica decorrenza e percentuale nell’accordo o nelle comunicazioni di rinnovo.' },
-  { re: /arrotond/i, nome: 'Arrotondamento', cat: 'dato', cosa: 'Centesimi spostati al mese dopo per arrotondare il netto: partita di giro.', controlla: '' },
-  { re: /congua/i, nome: 'Conguaglio', cat: 'dato', cosa: 'Ricalcolo di fine anno (o fine rapporto) di IRPEF e detrazioni sull’effettivo reddito annuo: può dare importi a credito o a debito a dicembre.', controlla: 'Confronta col prospetto della CU dell’anno.' },
-  { re: /cession|pignoram|delegazion/i, nome: 'Cessione del quinto / pignoramento', cat: 'trattenuta', cosa: 'Trattenuta per prestiti o pignoramenti: per legge max 1/5 del netto (limiti diversi se concorrono più cause).', controlla: 'Il totale ceduto non può superare il quinto.' },
-  { re: /trattenuta\s+prestito|rata\s+prestito|anticipo\s+stipendio|recupero\s+anticipo/i, nome: 'Prestito o anticipo da recuperare', cat: 'trattenuta', cosa: 'Rata di un prestito aziendale o recupero di una somma anticipata in precedenza.', controlla: 'Confronta con il piano di rimborso o con il cedolino in cui è stato erogato l’anticipo.' },
-  { re: /assenza\s+non\s+retrib|permesso\s+non\s+retrib|aspettativa\s+non\s+retrib|sciopero/i, nome: 'Assenza non retribuita', cat: 'trattenuta', cosa: 'Riduzione della paga per ore o giornate non retribuite, come permesso non pagato, aspettativa o sciopero.', controlla: 'Verifica quantità e giornate sul cartellino presenze.' },
-  { re: /sindacal/i, nome: 'Quota sindacale', cat: 'trattenuta', cosa: 'Iscrizione al sindacato (≈1% della paga base): volontaria, revocabile con comunicazione scritta.', controlla: '' },
-  { re: /rimbors.*730|assistenza fiscale|credito 730/i, nome: 'Assistenza fiscale (730)', cat: 'dato', cosa: 'Crediti o debiti dalla dichiarazione, liquidati in busta da luglio.', controlla: 'Confronta col prospetto di liquidazione del 730.', fonti: ['ade'] },
-  { re: /t\.?f\.?r/i, nome: 'TFR', cat: 'dato', cosa: 'Trattamento di fine rapporto: retribuzione utile ÷ 13,5 accantonata ogni anno (in azienda, nel Fondo di Tesoreria quando previsto, o destinata alla previdenza complementare).', controlla: 'Controlla retribuzione utile, quota dell’anno e destinazione; il Fondo di garanzia interviene in presenza dei requisiti se il datore è insolvente.', fonti: ['normattiva', 'inpsTfr'] },
+  /* ----- paga del mese ----- */
+  { re: /^(?:retribuzione|paga|lavoro|salario|ore|giornate)\s+(?:ordinari[aeo]|normal[ei]|lavorat[eai])\b|^stipendio(?:\s+base)?$|^salario$|^retribuzione(?:\s+mensile|\s+del\s+mese)?$|^competenze\s+(?:del\s+)?mese$/i, peso: 2, nome: 'Retribuzione ordinaria', cat: 'competenza', cosa: 'È la paga del tuo orario normale nel mese.', perche: 'è la base dello stipendio, tenuta separata da straordinari, assenze e premi.', calcolo: 'Ore lavorate × paga all’ora, oppure giorni × paga al giorno. Se sei pagato a mese, l’importo è fisso.', controlla: 'Confronta ore o giorni con quelli che hai davvero lavorato.', fonti: ['cnel'] },
+  { re: /stipendio\s+tabellare|^minimo\b|minimo\s+(?:tabellare|contrattuale)|(?:paga|retribuzione)\s+(?:base|conglobat)|base\s+conglobat/i, peso: 2, nome: 'Stipendio tabellare / paga base', cat: 'competenza', cosa: 'È la paga minima che il tuo contratto nazionale (CCNL) fissa per il tuo livello.', perche: 'nessuno con il tuo livello può ricevere meno di questa cifra.', calcolo: 'Si legge in una tabella del CCNL, riga del tuo livello. Con il part-time si riduce in proporzione alle ore.', controlla: 'Cerca la tabella aggiornata del tuo CCNL e confronta il tuo livello.', fonti: ['cnel'] },
+  { re: /giornat[ae]\s+(?:ordinarie|lavorate)|ore\s+effettive/i, peso: 2, nome: 'Lavoro ordinario a giornate/ore', cat: 'competenza', cosa: 'È la paga delle giornate o delle ore che hai lavorato.', perche: 'in alcuni lavori si viene pagati per i giorni di presenza e non con una cifra fissa al mese.', calcolo: 'Giorni o ore × paga unitaria.', controlla: 'Conta le tue presenze e moltiplica per la paga unitaria.', fonti: ['cnel'] },
+  { re: /lavoro\s+agile|smart\s*work|telelavoro/i, peso: 3, nome: 'Lavoro agile (da casa)', cat: 'competenza', cosa: 'Sono le ore lavorate fuori dall’azienda, per esempio da casa.', perche: 'alcune aziende le segnano a parte, ma valgono come ore normali.', calcolo: 'Ore × paga all’ora, come in ufficio.', controlla: 'La paga all’ora deve essere la stessa del lavoro in sede.', fonti: ['normattiva', 'cnel'] },
+  { re: /straordinar/i, peso: 3, nome: 'Straordinario', cat: 'competenza', cosa: 'Sono le ore che hai lavorato oltre l’orario normale.', perche: 'queste ore valgono di più: il contratto aggiunge una percentuale alla paga normale.', calcolo: 'Ore in più × paga all’ora aumentata. Esempio: 10 € con il 25% in più diventano 12,50 € l’ora.', controlla: 'Conta le ore fatte in più e cerca la percentuale alla voce “lavoro straordinario” del tuo CCNL.', fonti: ['cnel', 'normattiva'] },
+  { re: /lavoro\s+supplementare|ore\s+supplementari|supplementare/i, peso: 3, nome: 'Lavoro supplementare part-time', cat: 'competenza', cosa: 'Sono ore in più fatte da chi ha un contratto part-time, senza superare l’orario di un tempo pieno.', perche: 'il contratto le paga più delle ore normali.', calcolo: 'Ore in più × paga all’ora aumentata della percentuale del CCNL.', controlla: 'Confronta le ore con i turni e la percentuale con il tuo CCNL.', fonti: ['cnel', 'normattiva'] },
+  { re: /magg\w*\.?\s*(?:per\s+)?riposo\s+settimanale|riposo\s+settimanale.*magg/i, peso: 4, nome: 'Maggiorazione per riposo settimanale spostato', cat: 'competenza', cosa: 'È un extra perché il tuo giorno di riposo non è la domenica, o è stato spostato.', perche: 'il contratto ti compensa il disagio. {{fraseTurni}}', calcolo: 'Ore lavorate × una piccola parte della paga all’ora (la percentuale è scritta nella voce).', controlla: 'Dividi la tariffa della voce per la tua paga all’ora: deve dare la percentuale indicata.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /\bmagg(?!io\b)\w*\.?.*festiv|festiv.*\bmagg(?!io\b)/i, peso: 2, nome: 'Maggiorazione per lavoro festivo', cat: 'competenza', cosa: 'È un extra perché hai lavorato in un giorno di festa.', perche: 'il contratto paga di più chi lavora mentre gli altri fanno festa. {{fraseTurni}}', calcolo: 'Ore × paga all’ora aumentata. Se leggi “120%” di solito vuol dire paga normale più il 20%.', controlla: 'Tariffa della voce ÷ tua paga all’ora, meno 1: è la percentuale in più. Confrontala con il CCNL.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /\bfestivit[aà]?(?!.*(?:lavorat|\bmagg(?!io\b)|soppress))/i, peso: 2, nome: 'Festività retribuita', cat: 'competenza', cosa: 'È la paga di un giorno di festa nazionale.', perche: 'le feste nazionali sono pagate anche se resti a casa.', calcolo: 'Giorni di festa × paga al giorno.', controlla: 'Guarda il calendario: il numero di giorni deve corrispondere alle feste del mese.', fonti: ['legge151', 'normattiva'] },
+  { re: /festiv/i, peso: 1, nome: 'Lavoro festivo / festività', cat: 'competenza', cosa: 'È la paga legata a un giorno di festa: perché l’hai lavorato, oppure perché ti spetta anche restando a casa.', perche: 'chi lavora in un giorno di festa riceve di più o recupera il riposo. {{fraseTurni}}', calcolo: 'Ore × paga all’ora, aumentata se hai lavorato. Esempio: 10 € con il 20% in più diventano 12 €.', controlla: 'Verifica se hai lavorato quel giorno e quale percentuale prevede il tuo CCNL.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /\bex\W*fest|festivit\w*\W*(?:soppress|abolit)/i, peso: 4, nome: 'Ex festività', cat: 'competenza', cosa: 'Sono ore di permesso pagate al posto di alcune feste che dal 1977 non sono più giorni di riposo.', perche: 'il contratto ti restituisce quel riposo sotto forma di ore libere.', calcolo: 'Ore usate (o pagate) × paga all’ora.', controlla: 'Molti CCNL danno 32 ore l’anno: guarda quante ne hai usate e quante ne restano.', fonti: ['cnel', 'normattiva'] },
+  { re: /notturn/i, peso: 2, nome: 'Lavoro notturno', cat: 'competenza', cosa: 'È l’extra per le ore lavorate di notte.', perche: 'lavorare di notte pesa di più e il contratto lo compensa. {{fraseTurni}}', calcolo: 'Ore di notte × la percentuale del CCNL applicata alla tua paga all’ora.', controlla: 'Verifica da che ora a che ora il tuo CCNL considera “notte” e con quale percentuale.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /domenic/i, peso: 2, nome: 'Lavoro domenicale', cat: 'competenza', cosa: 'È la paga, o l’extra, per aver lavorato di domenica.', perche: 'se il tuo riposo è in un altro giorno, la domenica può essere un giorno normale: l’extra non è sempre previsto.', calcolo: 'Ore di domenica × la percentuale prevista dal tuo CCNL.', controlla: 'Cerca “lavoro domenicale” nel tuo CCNL: se prevede un extra e in busta non c’è, chiedi spiegazioni.', fonti: ['cnel'] },
+  { re: /\bturn(?:o|i|istica)\b/i, peso: 2, nome: 'Indennità di turno', cat: 'competenza', cosa: 'È un compenso per chi lavora su turni che cambiano.', perche: 'cambiare orario spesso è scomodo e il contratto lo riconosce. {{fraseTurni}}', calcolo: 'Una cifra fissa, oppure ore o giorni di turno × un importo stabilito.', controlla: 'Importo e condizioni sono nel CCNL o nell’accordo aziendale.', fonti: ['cnel', 'bilancio2026'] },
+  { re: /flessibilit/i, peso: 2, nome: 'Flessibilità dell’orario', cat: 'competenza', cosa: 'È il compenso quando l’azienda ti chiede più ore in certi periodi e meno in altri.', perche: 'l’orario può variare durante l’anno, ma nella media deve tornare quello del contratto.', calcolo: 'Ore in più × la percentuale del CCNL; le stesse ore vengono poi recuperate come riposo.', controlla: 'Segna le ore in più e verifica che ti vengano restituite.', fonti: ['cnel'] },
+  { re: /ore\s+eccedent/i, peso: 3, nome: 'Ore eccedenti (scuola)', cat: 'competenza', cosa: 'Sono ore di lezione fatte oltre l’orario di cattedra.', perche: 'la scuola le paga a parte, per esempio per sostituire un collega.', calcolo: 'Numero di ore × l’importo orario del contratto della scuola.', controlla: 'Confronta con le ore che ti sono state assegnate.', fonti: ['cnel'] },
+
+  /* ----- elementi fissi della paga ----- */
+  { re: /superminim|\bsup\W*ass|assorbibil/i, peso: 2, nome: 'Superminimo', cat: 'competenza', cosa: 'È la parte di paga in più rispetto al minimo del contratto, concordata tra te e l’azienda.', perche: 'ti è stato riconosciuto un compenso personale sopra la tabella.', calcolo: 'È una cifra fissa al mese. Se è “assorbibile”, quando il contratto nazionale aumenta può ridursi della stessa cifra.', controlla: 'Chiedi per iscritto se è assorbibile: in quel caso i prossimi aumenti potrebbero non cambiare il tuo totale.', fonti: ['cnel'] },
+  { re: /ad\s+personam/i, peso: 3, nome: 'Assegno ad personam', cat: 'competenza', cosa: 'È una somma riconosciuta solo a te, fuori dalle tabelle.', perche: 'spesso serve a non farti perdere soldi quando cambi contratto, livello o ente.', calcolo: 'È una cifra fissa al mese, a volte ridotta dagli aumenti successivi.', controlla: 'Cerca la lettera che l’ha stabilita e se è “riassorbibile”.', fonti: ['cnel'] },
+  { re: /\bscatt[oi]\b/i, peso: 2, nome: 'Scatti di anzianità', cat: 'competenza', cosa: 'Sono piccoli aumenti che arrivano da soli con gli anni di lavoro nella stessa azienda.', perche: 'il contratto premia chi resta.', calcolo: 'Importo di uno scatto × numero di scatti maturati. Di solito ne matura uno ogni 2 o 3 anni, fino a un massimo.', controlla: 'Conta gli anni in azienda: se è passata la data di uno scatto, l’importo deve essere salito.', fonti: ['cnel'] },
+  { re: /retribuzione\s+individuale\s+(?:di\s+)?anzianit|\br\W?i\W?a\b/i, peso: 3, nome: 'Retribuzione individuale di anzianità (RIA)', cat: 'competenza', cosa: 'È una parte fissa della paga legata all’anzianità dei dipendenti pubblici assunti da molti anni.', perche: 'conserva gli aumenti di anzianità maturati con le vecchie regole.', calcolo: 'È una cifra fissa al mese, uguale da anni.', controlla: 'Non dovrebbe cambiare da un mese all’altro.', fonti: ['cnel'] },
+  { re: /contingenza/i, peso: 2, nome: 'Indennità di contingenza', cat: 'competenza', cosa: 'È una vecchia somma che proteggeva la paga dall’aumento dei prezzi.', perche: 'dal 1992 non cresce più, ma chi l’aveva continua a riceverla.', calcolo: 'È una cifra fissa per livello. In molti contratti oggi è già dentro la paga base.', controlla: 'Se non la vedi, controlla che la paga base sia “conglobata”, cioè che la comprenda già.', fonti: ['cnel'] },
+  { re: /integrativa\s+speciale|\bi\W?i\W?s\b/i, peso: 3, nome: 'Indennità integrativa speciale (IIS)', cat: 'competenza', cosa: 'È la vecchia somma contro l’aumento dei prezzi dei dipendenti pubblici.', perche: 'è rimasta come parte fissa della paga; spesso è già dentro lo stipendio (“conglobata”).', calcolo: 'È una cifra fissa al mese, legata alla qualifica.', controlla: 'Non dovrebbe cambiare da un mese all’altro.', fonti: ['cnel'] },
+  { re: /\be\.?\s?d\.?\s?r\b|elemento\s+distinto/i, peso: 2, nome: 'E.D.R.', cat: 'competenza', cosa: 'Vuol dire “elemento distinto della retribuzione”: è una piccola parte fissa della paga.', perche: 'nasce da un accordo del 1992 e si aggiunge alla paga base.', calcolo: 'È una cifra fissa al mese. Alcuni settori ne hanno una propria.', controlla: 'L’importo deve essere uguale ogni mese.', fonti: ['cnel'] },
+  { re: /elemento\s+perequativo|elemento\s+retributivo/i, peso: 2, nome: 'Elemento retributivo contrattuale', cat: 'competenza', cosa: 'È una parte di paga prevista dal contratto collettivo, separata dalla paga base.', perche: 'spesso serve a ridurre le differenze tra chi guadagna meno e chi guadagna di più.', calcolo: 'È una cifra fissa scritta nel CCNL.', controlla: 'Confronta l’importo con la tabella del tuo CCNL.', fonti: ['cnel'] },
+  { re: /terzo\s+elemento|(?:elemento|salario)\s+provinciale|territorial/i, peso: 2, nome: 'Elemento retributivo territoriale', cat: 'competenza', cosa: 'È una parte di paga decisa dagli accordi della tua provincia o del tuo territorio.', perche: 'in agricoltura, edilizia e artigianato una parte della paga si decide a livello locale.', calcolo: 'Una cifra fissa, oppure una percentuale per ora o giornata.', controlla: 'Cerca la tabella della tua provincia per la tua qualifica.', fonti: ['cnel'] },
+  { re: /\bcassa\b.*indennit|indennit\w*\W+(?:di\s+)?cassa\b|maneggio\s+denaro/i, peso: 3, nome: 'Indennità di cassa', cat: 'competenza', cosa: 'È un compenso per chi maneggia soldi sul lavoro.', perche: 'chi sta alla cassa rischia di dover coprire eventuali ammanchi.', calcolo: 'Una cifra fissa o una percentuale della paga base.', controlla: 'Il CCNL dice quali mansioni ne hanno diritto e quanto spetta.', fonti: ['cnel'] },
+  { re: /indennit\w*.*(?:funzione|quadr[oi]\b)|(?:funzione|quadr[oi]\b).*indennit/i, peso: 2, nome: 'Indennità di funzione', cat: 'competenza', cosa: 'È un compenso per il ruolo o la responsabilità che hai.', perche: 'certe funzioni, come quella di quadro, sono pagate di più.', calcolo: 'È una cifra fissa al mese.', controlla: 'Guarda se è prevista dal CCNL o dalla tua lettera di incarico.', fonti: ['cnel'] },
+  { re: /reperibil|pronta\s+disponibil/i, peso: 3, nome: 'Reperibilità', cat: 'competenza', cosa: 'È un compenso per restare a disposizione e intervenire se ti chiamano.', perche: 'anche senza lavorare non sei del tutto libero, e questo si paga.', calcolo: 'Ore o turni di reperibilità × un importo fisso. Gli interventi veri si pagano a parte.', controlla: 'Confronta con i turni di reperibilità che ti hanno assegnato.', fonti: ['cnel'] },
+  { re: /disagio|rischio|nociv|alta\s+montagna|sottosuolo/i, peso: 2, nome: 'Indennità di disagio o rischio', cat: 'competenza', cosa: 'È un compenso per lavori faticosi, scomodi o pericolosi.', perche: 'il contratto riconosce le condizioni più difficili.', calcolo: 'Una cifra per ogni ora o giorno lavorato in quelle condizioni.', controlla: 'Verifica nel CCNL quali lavori ne hanno diritto.', fonti: ['cnel'] },
+  { re: /non\s+concorrenza/i, peso: 4, nome: 'Patto di non concorrenza', cat: 'competenza', cosa: 'È il compenso per l’impegno a non lavorare per un concorrente dopo aver lasciato l’azienda.', perche: 'senza un compenso questo patto non è valido (art. 2125 del codice civile).', calcolo: 'La cifra è scritta nel patto che hai firmato.', controlla: 'Rileggi il patto: durata, zona e importo.', fonti: ['normattiva'] },
+  { re: /^(?:indennit|compenso\b)/i, peso: .5, nome: 'Indennità contrattuale o aziendale', cat: 'competenza', cosa: 'È un compenso in più previsto dal contratto, dall’azienda o da un accordo con te.', perche: 'paga una condizione particolare del tuo lavoro.', calcolo: 'Una cifra fissa, oppure un importo per ogni ora o giorno.', controlla: 'Cerca lo stesso nome nel CCNL, nell’accordo aziendale o nella tua lettera di assunzione.', fonti: ['cnel'] },
+  { re: /indennit\w*\s+(?:generica|contrattuale|aziendale|speciale|professionale|posizione)/i, peso: 1, nome: 'Indennità contrattuale o aziendale', cat: 'competenza', cosa: 'È un compenso in più previsto dal contratto, dall’azienda o da un accordo con te.', perche: 'paga una condizione particolare del tuo lavoro.', calcolo: 'Una cifra fissa, oppure un importo per ogni ora o giorno.', controlla: 'Cerca lo stesso nome nel CCNL, nell’accordo aziendale o nella tua lettera di assunzione.', fonti: ['cnel'] },
+
+  /* ----- riposi e permessi ----- */
+  { re: /ferie/i, peso: 2, nome: 'Ferie', cat: 'competenza', cosa: 'Sono i giorni di vacanza, pagati come se avessi lavorato.', perche: 'le ferie sono un diritto: ti riposi e lo stipendio continua.', calcolo: 'Ore o giorni di ferie × la tua paga normale.', controlla: 'Conta i giorni che hai preso davvero. La legge garantisce almeno 4 settimane l’anno.', fonti: ['normattiva', 'cnel'] },
+  { re: /ferie\W*(?:non\s+god|residue\s+liq|liquid|monetizz)|(?:indennit\w*|sostitutiv\w*|liquidazion\w*|monetizz\w*)\W.*ferie/i, peso: 3, nome: 'Ferie non godute pagate', cat: 'competenza', cosa: 'Sono i soldi per le ferie che non sei riuscito a fare.', perche: 'di regola le ferie vanno fatte e non pagate: si pagano quando il rapporto di lavoro finisce.', calcolo: 'Giorni o ore rimasti × la tua paga.', controlla: 'Confronta con il saldo ferie dell’ultima busta.', fonti: ['normattiva', 'cnel'] },
+  { re: /permess\w*\W.*(?:104|handicap|studio|lutto|grave|elettoral)|(?:legge|\bl)\W*104|donazion\w*\s+(?:di\s+)?sangue|congedo\s+(?:matrimonial|straord)/i, peso: 4, nome: 'Permesso tutelato', cat: 'competenza', cosa: 'È un’assenza pagata prevista dalla legge o dal contratto: per esempio legge 104, cura di un familiare, donazione di sangue, matrimonio, lutto o studio.', perche: 'in certi momenti della vita puoi assentarti senza perdere lo stipendio.', calcolo: 'Ore o giorni di permesso × la tua paga.', controlla: 'Verifica che il motivo e i giorni siano giusti.', fonti: ['inpsCongedi', 'cnel'] },
+  { re: /permess|\bp\W?a\W?r\b|banca\s+ore/i, peso: 1, nome: 'Permessi retribuiti / banca ore', cat: 'competenza', cosa: 'Sono ore libere pagate: permessi del contratto, oppure ore in più che avevi messo da parte.', perche: 'ti assenti per qualche ora e la paga resta uguale.', calcolo: 'Ore di permesso × paga all’ora.', controlla: 'Confronta con le ore in cui sei mancato: devono diminuire nel saldo permessi.', fonti: ['cnel'] },
+  { re: /\br\.?\s?o\.?\s?l\b|riduzione\s+orari/i, peso: 2, nome: 'ROL', cat: 'competenza', cosa: 'Vuol dire “riduzione dell’orario di lavoro”: sono ore di permesso pagate.', perche: 'molti contratti hanno ridotto l’orario dando ore libere invece di giornate più corte.', calcolo: 'Ore usate × paga all’ora.', controlla: 'Il CCNL dice quante ore hai all’anno: spesso dipende dagli anni in azienda e da quanti siete.', fonti: ['cnel'] },
+  { re: /\brate[oi]\b.*(?:ferie|permess|\brol\b|mensilit)|(?:ferie|permess\w*|\brol\b)\W.*(?:matur|\brateo\b|\bsaldo\b|residu)/i, peso: 3, nome: 'Rateo maturato o liquidato', cat: 'competenza', doppio: true, cosa: 'Un “rateo” è il pezzetto che maturi ogni mese di qualcosa che spetta in un anno, come le ferie.', perche: 'mostra quanto hai accumulato; se è nella colonna dei guadagni, vuol dire che te lo stanno pagando.', calcolo: 'Quantità annuale ÷ 12, per ogni mese lavorato.', controlla: 'Distingui le ore accumulate (non sono soldi) dall’importo pagato.', fonti: ['cnel'] },
+
+  /* ----- mensilità aggiuntive e premi ----- */
+  { re: /tredicesim|\b13\s*\W?\s*(?:ma|a)\b|\b13\s*ª|\bxiii\b|gratifica\s+natalizia/i, peso: 2, nome: 'Tredicesima', cat: 'competenza', cosa: 'È uno stipendio in più all’anno, di solito pagato a dicembre.', perche: 'è previsto da tutti i principali contratti.', calcolo: 'Una mensilità ÷ 12 × mesi lavorati nell’anno.', controlla: 'Il netto è più basso di uno stipendio normale perché gli sconti sulle tasse valgono solo per i 12 mesi: è giusto così.', fonti: ['cnel', 'adeLavoro'] },
+  { re: /\brate[oi]\b.*(?:tredicesim|\b13)|(?:tredicesim|\b13\w*)\W.*\brate[oi]\b/i, peso: 4, nome: 'Rateo 13ª mensilità', cat: 'competenza', cosa: 'È un pezzetto di tredicesima, pagato ogni mese.', perche: 'invece di riceverla tutta a dicembre, la ricevi un po’ alla volta.', calcolo: 'Una mensilità ÷ 12.', controlla: 'Se la ricevi ogni mese, a dicembre non arriverà la tredicesima intera: l’hai già avuta.', fonti: ['cnel'] },
+  { re: /quattordicesim|\b14\s*\W?\s*(?:ma|a)\b|\b14\s*ª|\bxiv\b/i, peso: 2, nome: 'Quattordicesima', cat: 'competenza', cosa: 'È un secondo stipendio in più all’anno, di solito pagato in estate.', perche: 'è previsto solo da alcuni contratti, come Turismo e Commercio.', calcolo: 'Una mensilità ÷ 12 × mesi lavorati, spesso contati da luglio a giugno.', controlla: 'Verifica che il tuo CCNL la preveda e da che mese si inizia a contare.', fonti: ['cnel'] },
+  { re: /\brate[oi]\b.*(?:quattordicesim|\b14)|(?:quattordicesim|\b14\w*)\W.*\brate[oi]\b/i, peso: 4, nome: 'Rateo 14ª mensilità', cat: 'competenza', cosa: 'È un pezzetto di quattordicesima, pagato ogni mese.', perche: 'invece di riceverla tutta in estate, la ricevi un po’ alla volta.', calcolo: 'Una mensilità ÷ 12.', controlla: 'Se la ricevi ogni mese, in estate non arriverà la quattordicesima intera.', fonti: ['cnel'] },
+  { re: /arretrat|differenz[ae]\s+(?:retributiv|paga)|recupero\s+contrattual/i, peso: 3, nome: 'Arretrati o differenze retributive', cat: 'competenza', cosa: 'Sono soldi che ti dovevano dai mesi passati.', perche: 'arrivano dopo un rinnovo del contratto, una correzione del livello o un errore.', calcolo: 'Differenza tra quanto dovevi ricevere e quanto hai ricevuto, per ogni mese.', controlla: 'La voce dovrebbe dire a quali mesi si riferisce: riguarda quelle buste.', fonti: ['cnel', 'adeLavoro'] },
+  { re: /una\s*tantum/i, peso: 3, nome: 'Una tantum', cat: 'competenza', cosa: 'È una somma pagata una volta sola.', perche: 'di solito copre il periodo in cui il contratto nazionale era scaduto.', calcolo: 'La cifra è scritta nell’accordo di rinnovo, a volte divisa in rate.', controlla: 'Cerca l’accordo del tuo CCNL e verifica importo e date.', fonti: ['cnel'] },
+  { re: /vacanza\s+contrattual|\bi\W?v\W?c\b/i, peso: 4, nome: 'Indennità di vacanza contrattuale', cat: 'competenza', cosa: 'È un piccolo aumento provvisorio mentre si aspetta il rinnovo del contratto.', perche: 'il contratto nazionale è scaduto e quello nuovo non c’è ancora.', calcolo: 'Una piccola percentuale della paga base.', controlla: 'Quando il contratto si rinnova, questa voce sparisce e viene assorbita dall’aumento vero.', fonti: ['cnel'] },
+  { re: /\bpremi[oa]?\b|risultat|produttivit|\bp\W?d\W?r\b/i, peso: 2, nome: 'Premio di risultato', cat: 'competenza', cosa: 'Sono soldi in più legati ai risultati dell’azienda o tuoi.', perche: 'un accordo dice che, raggiunto un obiettivo, una parte va ai lavoratori. Per i premi pagati {{premioPeriodo}} la tassa è {{premioAliquota}} invece dell’IRPEF, fino a {{premioTetto}}, se ci sono tutte le condizioni di legge.', calcolo: 'Dipende dall’accordo: di solito una cifra × la percentuale di obiettivo raggiunta.', controlla: 'Per la tassa ridotta servono un accordo depositato e un reddito da lavoro dell’anno prima non superiore a {{premioReddito}}. Non tutti i bonus ne hanno diritto.', fonti: ['bilancio2026', 'normattiva'] },
+  { re: /\bbonus\b|gratific/i, peso: 1, nome: 'Bonus o gratifica aziendale', cat: 'competenza', cosa: 'È una somma in più decisa dall’azienda.', perche: 'può premiare un risultato, un’occasione o un impegno particolare.', calcolo: 'La cifra la decide l’azienda o un accordo.', controlla: 'Chiedi da cosa nasce: se è tassata come lo stipendio, è normale.', fonti: ['adeLavoro'] },
+  { re: /provvig|commissioni|incentiv|\bm\W?b\W?o\b|obiettiv/i, peso: 2, nome: 'Provvigioni o incentivi', cat: 'competenza', cosa: 'Sono soldi legati a quanto vendi o agli obiettivi che raggiungi.', perche: 'una parte della tua paga cambia con i risultati.', calcolo: 'Percentuale sulle vendite, oppure una cifra per ogni obiettivo raggiunto.', controlla: 'Rifai il conto con il piano provvigioni o obiettivi che hai firmato.', fonti: ['cnel'] },
+  { re: /elemento\s+variabile\s+(?:della\s+)?retribuzione|\be\W?v\W?r\b/i, peso: 3, nome: 'Elemento variabile della retribuzione (EVR)', cat: 'competenza', cosa: 'È una parte di paga dell’edilizia che cambia con l’andamento del settore.', perche: 'se le imprese della zona vanno bene, una parte va agli operai.', calcolo: 'Una percentuale della paga base, decisa ogni anno dagli accordi della provincia.', controlla: 'Cerca la percentuale dell’anno presso la Cassa Edile della tua provincia.', fonti: ['cnel'] },
+
+  /* ----- assenze pagate ----- */
+  { re: /carenza/i, peso: 3, nome: 'Carenza malattia', cat: 'competenza', cosa: 'Sono i primi 3 giorni di malattia.', perche: 'l’INPS non li paga: li paga l’azienda, se il contratto lo prevede.', calcolo: 'Giorni (al massimo 3) × la percentuale di paga prevista dal CCNL.', controlla: 'Cerca “malattia” nel tuo CCNL: alcuni contratti pagano questi giorni solo per un certo numero di volte l’anno.', fonti: ['inpsMalattia', 'cnel'] },
+  { re: /malattia|\bmal\b/i, peso: 2, nome: 'Malattia', cat: 'competenza', cosa: 'È la paga dei giorni in cui eri malato.', perche: 'una parte la paga l’INPS e una parte può aggiungerla l’azienda: per questo spesso vedi due righe.', calcolo: 'Giorni × una percentuale della paga. L’INPS parte dal 4° giorno; il contratto può completare fino al 100%.', controlla: 'I giorni devono corrispondere al certificato medico.', fonti: ['inpsMalattia', 'cnel'] },
+  { re: /maternit|paternit|congedo|parental|allattament/i, peso: 2, nome: 'Maternità/congedi', cat: 'competenza', cosa: 'È la paga quando resti a casa per la nascita o la cura di un figlio.', perche: 'la legge protegge i genitori: paga l’INPS e spesso l’azienda aggiunge una parte.', calcolo: 'Giorni × una percentuale della paga. Cambia molto tra maternità, paternità e congedo parentale.', controlla: 'Verifica sul sito INPS la percentuale del tuo tipo di congedo.', fonti: ['inpsCongedi', 'cnel'] },
+  { re: /infortun/i, peso: 4, nome: 'Infortunio (INAIL)', cat: 'competenza', cosa: 'È la paga dei giorni in cui eri a casa per un infortunio sul lavoro.', perche: 'qui paga l’INAIL, l’assicurazione contro gli infortuni, e spesso l’azienda aggiunge una parte.', calcolo: 'Giorni × una percentuale della paga. I primi giorni li paga l’azienda.', controlla: 'Verifica che l’infortunio sia stato denunciato e che i giorni siano giusti.', fonti: ['inail', 'cnel'] },
+  { re: /\bcig[od]?\b|cassa\s+integrazion|integrazion\w*\s+salarial|assegno\s+(?:ordinario|di\s+integrazione)/i, peso: 3, nome: 'Cassa integrazione (integrazione salariale)', cat: 'competenza', cosa: 'È il sostegno quando l’azienda riduce o ferma il lavoro per un periodo.', perche: 'non hai lavorato quelle ore, ma un fondo pubblico ti copre una parte della paga.', calcolo: 'Ore non lavorate × una parte della paga, fino a un massimo mensile che l’INPS aggiorna ogni anno.', controlla: 'Confronta le ore con quelle in cui sei rimasto a casa.', fonti: ['inpsFis', 'inps'] },
+  { re: /assegno\s+unico|\banf\b|nucleo\s+familiare|assegn\w*\s+(?:per\s+(?:il\s+)?)?famil/i, peso: 3, nome: 'Assegno unico / ANF', cat: 'competenza', cosa: 'È un aiuto economico per la famiglia.', perche: 'dal 2022 l’assegno unico per i figli lo paga direttamente l’INPS e non passa più dalla busta. In busta possono restare gli assegni per altri familiari.', calcolo: 'Dipende da quante persone ci sono in famiglia e dal reddito.', controlla: 'Se hai figli e non ricevi l’assegno unico, fai domanda sul sito INPS.', fonti: ['inps'] },
+
+  /* ----- contributi ----- */
+  { re: /\binps\b|\bivs\b|\bf\W?p\W?l\W?d\b|\bf\W?a\W?p\b|contribut\w*\s+previdenzial/i, peso: 1, nome: 'Contributi INPS (IVS)', cat: 'trattenuta', cosa: 'È la parte della tua paga che va all’INPS, soprattutto per la pensione.', perche: 'ogni mese versi un pezzetto e l’azienda ne aggiunge uno più grande, a tuo nome.', calcolo: 'Stipendio lordo × {{ivs}} nella maggior parte dei lavori ({{ivsCigs}} in alcune aziende, {{ivsApprendisti}} per gli apprendisti).', controlla: 'Una volta l’anno apri l’estratto conto INPS: i mesi e gli importi devono esserci tutti.', fonti: ['inpsEstratto'] },
+  { re: /contribut\w*\s+(?:solidariet|aggiuntiv)|aggiuntiv\w*\s+(?:ivs|inps)|solidariet\w*\s+previdenz/i, peso: 3, nome: 'Contributo previdenziale aggiuntivo', cat: 'trattenuta', cosa: 'È un contributo in più per la pensione.', perche: 'di solito è l’1% che paga chi supera una certa soglia di stipendio.', calcolo: 'Solo la parte di stipendio sopra la soglia × 1%. La soglia la aggiorna l’INPS ogni anno.', controlla: 'Deve comparire solo se il tuo stipendio è alto: se non lo è, chiedi spiegazioni.', fonti: ['inps'] },
+  { re: /\bcigs\b|cassa\s+integrazione\s+straordinaria/i, peso: 4, nome: 'Contributo CIGS', cat: 'trattenuta', cosa: 'È una piccola quota per la cassa integrazione straordinaria.', perche: 'se l’azienda andasse in crisi, questo fondo aiuterebbe i lavoratori.', calcolo: 'Stipendio lordo × 0,30% circa.', controlla: 'C’è solo in alcuni settori e nelle aziende più grandi.', fonti: ['inpsAliquote'] },
+  { re: /\bfis\b|integrazione\s+salarial/i, peso: 2, nome: 'Contributo FIS', cat: 'trattenuta', cosa: 'È una piccola quota per il Fondo di integrazione salariale.', perche: 'aiuta chi lavora in aziende senza cassa integrazione, se il lavoro si ferma.', calcolo: 'Stipendio lordo × {{fisPiccole}} fino a 5 dipendenti, oppure × {{fisGrandi}} se siete di più.', controlla: 'L’azienda paga il doppio di te: la tua parte è un terzo del totale.', fonti: ['inpsFis'] },
+  { re: /fondo\s+credito|gestione\s+credito|enpdep|opera\s+(?:di\s+)?previdenza|inpdap|cpdel|\bcps\b|\bctps\b/i, peso: 2, nome: 'Ritenuta previdenziale del pubblico impiego', cat: 'trattenuta', cosa: 'È un contributo dei dipendenti pubblici per pensione, liquidazione o prestiti agevolati.', perche: 'chi lavora nel pubblico ha casse proprie, oggi gestite dall’INPS.', calcolo: 'Una percentuale dello stipendio, diversa per ogni cassa.', controlla: 'La percentuale deve essere uguale ogni mese.', fonti: ['inps'] },
+  { re: /ente\s*bil|\be\W?b\W?t\w?\b|\bebit\w*|\bebin\w*/i, peso: 2, nome: 'Ente bilaterale', cat: 'trattenuta', cosa: 'È una piccola quota per un ente gestito insieme da aziende e sindacati.', perche: 'l’ente offre aiuti economici, corsi e altri servizi ai lavoratori del settore.', calcolo: 'Una piccola percentuale della paga base, di solito pochi euro.', controlla: 'Cerca il sito del tuo ente: potresti avere diritto a contributi che non hai mai chiesto.', fonti: ['cnel'] },
+  { re: /assistenza\s+contrattual|\bco\W?as\W?co\b/i, peso: 3, nome: 'Contributo di assistenza contrattuale', cat: 'trattenuta', cosa: 'È una piccola quota prevista da alcuni contratti nazionali.', perche: 'finanzia le organizzazioni che gestiscono il contratto.', calcolo: 'Una piccola percentuale della paga base.', controlla: 'Verifica nel tuo CCNL se è prevista e in che misura.', fonti: ['cnel'] },
+  { re: /fondo\s*(?:fast|est|sani|salute|quas)|\bquas\b|metasalute|sanimoda|cadiprof|faschim|\bfasi?\b|\bfasa\b|\bfasdac\b|sanilog|\basim\b|san\W?arti|sanedil/i, peso: 2, nome: 'Sanità integrativa', cat: 'trattenuta', cosa: 'È una piccola assicurazione sulla salute prevista dal tuo contratto.', perche: 'in cambio il fondo rimborsa visite, esami e altre cure.', calcolo: 'Una cifra fissa al mese, di solito pochi euro. L’azienda ne versa una più grande.', controlla: 'Registrati sul sito del fondo e chiedi i rimborsi: li stai già pagando.', fonti: ['cnel'] },
+  { re: /(?<!alla\s)\bfon\.?te\b|cometa|fonchim|alifond|previmoda|prevedi|telemaco|byblos|previambiente|fondapi|fontemp|espero|perseo|sirio|previndai|previdenza\s+compl|fondo\s+(?:di\s+)?pens/i, peso: 2, nome: 'Fondo pensione negoziale', cat: 'trattenuta', cosa: 'Sono soldi che metti in un fondo per avere una pensione in più.', perche: 'ti sei iscritto al fondo del tuo settore. Se versi la tua parte, anche l’azienda deve versare la sua.', calcolo: 'Una percentuale della paga, scelta da te a partire da un minimo.', controlla: 'Sul sito del fondo devono comparire i tuoi versamenti e quelli dell’azienda. Questi soldi riducono le tasse fino a {{deduzioneFondi}} l’anno.', fonti: ['covip', 'lavoroFondiFisco'] },
+  { re: /cas\W*sa\W*colf|cassa\s*colf/i, peso: 4, nome: 'Contributo CAS.SA.COLF', cat: 'trattenuta', cosa: 'È una piccola quota per la cassa di assistenza di colf e badanti.', perche: 'dà rimborsi e aiuti in caso di malattia o ricovero.', calcolo: 'Pochi centesimi per ogni ora lavorata, divisi tra te e la famiglia per cui lavori.', controlla: 'Se la paghi, puoi chiedere le prestazioni alla cassa.', fonti: ['cnel'] },
+  { re: /\bcassa\s+edile/i, peso: 2, nome: 'Contributo Cassa Edile', cat: 'trattenuta', cosa: 'È la quota per la Cassa Edile della tua provincia.', perche: 'la Cassa Edile gestisce ferie, gratifica e aiuti per gli operai dei cantieri.', calcolo: 'Una percentuale della paga, decisa dagli accordi della provincia.', controlla: 'Chiedi alla Cassa Edile il tuo estratto conto.', fonti: ['cnel'] },
+  { re: /accantonament\w*.*(?:cassa\s+edile|\bgnf\b)|cassa\s+edile.*accanton|gratifica\s+natalizia\s+e\s+ferie|\bgnf\b/i, peso: 4, nome: 'Accantonamento Cassa Edile ferie e gratifica', cat: 'competenza', doppio: true, cosa: 'Sono i soldi per ferie e gratifica di Natale degli operai edili, versati alla Cassa Edile.', perche: 'chi lavora nei cantieri cambia spesso impresa: la Cassa raccoglie i soldi e li paga tutti insieme.', calcolo: 'Una percentuale fissa della paga, decisa dal contratto dell’edilizia.', controlla: 'Non sono soldi persi: la Cassa Edile te li paga di solito in estate e a dicembre.', fonti: ['cnel'] },
+  { re: /anzianit\w*\s+professionale\s+edile|\bape\b/i, peso: 3, nome: 'Anzianità professionale edile (APE)', cat: 'competenza', cosa: 'È un premio per gli operai che lavorano da anni nell’edilizia.', perche: 'conta gli anni nel settore, anche se hai cambiato impresa.', calcolo: 'Ore lavorate × un importo che cresce con gli anni.', controlla: 'Chiedi alla Cassa Edile quante ore risultano a tuo nome.', fonti: ['cnel'] },
+  { re: /premio\s+inail/i, peso: 4, nome: 'Premio INAIL (a carico dell’azienda)', cat: 'dato', cosa: 'È il costo dell’assicurazione contro gli infortuni.', perche: 'lo paga l’azienda: in busta è solo un’informazione.', calcolo: 'Una percentuale della paga che dipende dal rischio del lavoro.', controlla: 'Non deve essere tolto dal tuo stipendio.', fonti: ['inail'] },
+
+  /* ----- tasse ----- */
+  { re: /addiz\w*\W*(?:region|reg\b|irpef\s+reg)|(?:region\w*)\W+addiz/i, peso: 4, nome: 'Addizionale regionale', cat: 'trattenuta', cosa: 'È una tassa sul reddito che va alla tua Regione.', perche: 'serve a finanziare i servizi regionali, come la sanità.', calcolo: 'Reddito dell’anno prima × la percentuale della Regione, divisa in rate.', controlla: 'La percentuale cambia da Regione a Regione: conta dove abitavi il 1° gennaio.', fonti: ['finanze'] },
+  { re: /addiz\w*\W*(?:comun|com\b|irpef\s+com)|(?:comunal\w*)\W+addiz/i, peso: 4, nome: 'Addizionale comunale', cat: 'trattenuta', cosa: 'È una tassa sul reddito che va al tuo Comune.', perche: 'serve a finanziare i servizi del Comune. Può comparire due volte: il saldo dell’anno prima e l’acconto di quest’anno.', calcolo: 'Reddito × la percentuale del Comune, divisa in rate.', controlla: 'Alcuni Comuni non la fanno pagare sotto un certo reddito: verifica nell’elenco ufficiale.', fonti: ['finanzeComune'] },
+  { re: /trattamento\s*integrativo|\b21\/(?:20)?20\b|bonus\s*irpef|bonus\s*renzi/i, peso: 3, nome: 'Trattamento integrativo', cat: 'competenza', cosa: 'È un aiuto dello Stato per chi ha un reddito basso, pagato in busta.', perche: 'il datore lo anticipa in base al reddito che prevede per l’anno. È l’ex “bonus 100 euro”.', calcolo: 'Una cifra annua divisa per i giorni lavorati nel mese.', controlla: 'Se a fine anno guadagni più del previsto, può esserti chiesto indietro.', fonti: ['adeLavoro'] },
+  { re: /(?:recuper|restituz|\brata\b|trattenut)\w*.*(?:trattamento\s+integrativo|bonus\s*irpef|\b21\/(?:20)?20\b)/i, peso: 5, nome: 'Restituzione del trattamento integrativo', cat: 'trattenuta', cosa: 'Stai restituendo un aiuto ricevuto l’anno prima.', perche: 'il reddito finale è risultato troppo alto per averne diritto, o per averlo tutto.', calcolo: 'La somma da restituire, divisa in rate.', controlla: 'Guarda il conguaglio di dicembre dell’anno indicato: il totale delle rate deve coincidere.', fonti: ['adeLavoro'] },
+  { re: /trattamento\s+integrativo\s+(?:special|turism|nott|fest|lavoro)/i, peso: 5, nome: 'Trattamento integrativo speciale turismo', cat: 'competenza', cosa: 'È un aiuto, non tassato, per chi lavora in bar, ristoranti, hotel e terme.', perche: 'premia il lavoro di notte e gli straordinari nei giorni di festa.', calcolo: 'Il 15% della paga lorda di quelle ore. {{fraseTurni}}', controlla: 'Non arriva da solo: va chiesto al datore per iscritto.', fonti: ['bilancio2026'] },
+  { re: /\bl(?:egge)?\W*207\b|\b207\/(?:20)?24\b|somma\s+esente|\bcuneo\b/i, peso: 4, nome: 'Bonus L. 207/2024 (taglio del cuneo)', cat: 'competenza', cosa: 'È una somma in più, non tassata, per chi ha un reddito basso.', perche: 'lo Stato riduce la differenza tra quanto costi all’azienda e quanto ti arriva in tasca.', calcolo: 'Una percentuale della tua paga, per redditi fino a {{cuneoMin}} l’anno.', controlla: 'Se a fine anno superi il limite, il conguaglio può richiederla indietro.', fonti: ['normattiva'] },
+  { re: /ulteriore\s+detrazion/i, peso: 5, nome: 'Ulteriore detrazione L. 207/2024 (taglio cuneo)', cat: 'dato', cosa: 'È uno sconto in più sulle tasse.', perche: 'aiuta chi ha un reddito tra {{cuneoMin}} e {{cuneoMax}} l’anno.', calcolo: '{{cuneoImporto}} l’anno, cioè circa {{cuneoMese}} al mese, fino a {{cuneoPieno}} di reddito; poi scende piano piano.', controlla: 'Se il tuo reddito è in quella fascia, lo sconto deve esserci.', fonti: ['normattiva'] },
+  { re: /impost\w*\s+sostitutiv/i, peso: 4, nome: 'Imposta sostitutiva', cat: 'trattenuta', cosa: 'È una tassa più bassa, che prende il posto dell’IRPEF su alcuni soldi.', perche: 'premi, aumenti da rinnovo o maggiorazioni possono avere una tassazione di favore. {{fraseTurni}}', calcolo: 'Importo agevolato × la percentuale ridotta.', controlla: 'Cerca la voce su cui è calcolata: senza agevolazione pagheresti di più.', fonti: ['bilancio2026', 'adeLavoro'] },
+  { re: /imponibil\w*.*(?:irpef|fiscal)|irpef.*imponibil/i, peso: 4, nome: 'Imponibile IRPEF', cat: 'dato', cosa: 'È la parte di stipendio su cui si calcolano le tasse.', perche: 'mostra da dove parte il conto: da sola non aggiunge e non toglie soldi.', calcolo: 'Stipendio lordo − contributi per la pensione.', controlla: 'Prova a rifare la sottrazione: deve tornare, più o meno.', fonti: ['adeLavoro'] },
+  { re: /imponibil\w*.*(?:inps|contribut|previd|inail|sociale)/i, peso: 4, nome: 'Imponibile contributivo', cat: 'dato', cosa: 'È la parte di stipendio su cui si calcolano i contributi.', perche: 'mostra da dove parte il conto della pensione: da sola non aggiunge e non toglie soldi.', calcolo: 'È quasi tutto lo stipendio lordo, arrotondato all’euro.', controlla: 'Deve essere vicino al totale delle competenze.', fonti: ['inps'] },
+  { re: /irpef\s+lord|imposta\s+lorda/i, peso: 4, nome: 'IRPEF lorda', cat: 'dato', cosa: 'Sono le tasse prima degli sconti.', perche: 'mostra il primo passo del conto: poi si tolgono gli sconti.', calcolo: 'Imponibile × le percentuali IRPEF, che crescono con il reddito.', controlla: 'La cifra che paghi davvero è quella delle ritenute IRPEF, più bassa.', fonti: ['adeLavoro'] },
+  { re: /detrazion/i, peso: 2, nome: 'Detrazioni', cat: 'dato', cosa: 'Sono sconti sulle tasse.', perche: 'chi lavora come dipendente, o ha familiari a carico, paga meno IRPEF.', calcolo: 'Dipendono dal reddito previsto per l’anno: più è basso, più lo sconto è grande.', controlla: 'Se cambia la tua famiglia o il tuo reddito, avvisa l’azienda: eviti sorprese a dicembre.', fonti: ['adeLavoro'] },
+  { re: /\birpef\b|ritenut\w*\s+(?:alla\s+fonte|fiscal)|impost\w*\s+nett/i, peso: 1, nome: 'IRPEF', cat: 'trattenuta', cosa: 'È la tassa sul reddito delle persone.', perche: 'l’azienda la toglie ogni mese e la versa allo Stato al posto tuo.', calcolo: 'Tasse piene − sconti (detrazioni) = quello che paghi.', controlla: 'A marzo la Certificazione Unica deve riportare la somma di tutte le IRPEF dell’anno.', fonti: ['adeLavoro'] },
+  { re: /congua/i, peso: 3, nome: 'Conguaglio', cat: 'trattenuta', doppio: true, cosa: 'È il conto finale delle tasse dell’anno.', perche: 'durante l’anno le tasse sono calcolate su una previsione; a dicembre, o a fine rapporto, si guarda il reddito vero.', calcolo: 'Tasse dovute sull’anno intero − tasse già pagate. Se hai pagato troppo, ti tornano indietro soldi.', controlla: 'Confronta con la Certificazione Unica dello stesso anno.', fonti: ['adeLavoro', 'ade'] },
+  { re: /\b730\b|assistenza\s+fiscale/i, peso: 4, nome: 'Assistenza fiscale (730)', cat: 'competenza', doppio: true, cosa: 'È il risultato della tua dichiarazione dei redditi.', perche: 'se lo Stato ti deve soldi li ricevi in busta; se li devi tu, ti vengono trattenuti.', calcolo: 'È la cifra finale del tuo 730. Se è un debito può essere diviso in rate.', controlla: 'Confronta con il prospetto di liquidazione del 730.', fonti: ['ade'] },
+  { re: /arrotond/i, peso: 3, nome: 'Arrotondamento', cat: 'dato', doppio: true, cosa: 'Sono pochi centesimi spostati da un mese all’altro.', perche: 'servono a pagarti una cifra tonda.', calcolo: 'Quello che manca, o avanza, per arrivare all’euro intero.', controlla: 'Il mese dopo i centesimi vengono recuperati: non perdi e non guadagni nulla.', fonti: ['normattiva'] },
+
+  /* ----- fine rapporto ----- */
+  { re: /\bt\W?f\W?r\b|fine\s+rapporto/i, peso: 1, nome: 'TFR', cat: 'dato', cosa: 'È la liquidazione: soldi messi da parte ogni mese, che ricevi quando lasci l’azienda.', perche: 'è una parte di stipendio rimandata al futuro.', calcolo: 'Stipendio utile ÷ 13,5, meno un piccolo contributo. Ogni anno cresce un po’ con l’aumento dei prezzi.', controlla: 'Verifica se resta in azienda o va a un fondo pensione.', fonti: ['normattiva', 'inpsTfr'] },
+  { re: /(?:liquidaz|liquidat|anticip|accont|erogat|pagat)\w*\W.*(?:\bt\W?f\W?r\b|fine\s+rapporto)|\bt\W?f\W?r\b.*(?:liquidat|erogat|pagat|anticip|accont)/i, peso: 4, nome: 'TFR pagato (liquidazione o anticipo)', cat: 'competenza', cosa: 'Ti stanno pagando la liquidazione, tutta o in parte.', perche: 'il rapporto di lavoro è finito, oppure hai chiesto un anticipo.', calcolo: 'Tutto il TFR accumulato, o la parte richiesta. Ha una tassazione a parte, di solito più bassa.', controlla: 'Confronta con il fondo TFR scritto nell’ultima busta.', fonti: ['normattiva', 'inpsTfr'] },
+  { re: /\bt\W?f\W?r\b.*(?:fondo\s+(?:di\s+)?pens|\ba\s+fond|previdenz|tesoreria)/i, peso: 4, nome: 'TFR versato a un fondo', cat: 'dato', doppio: true, cosa: 'È la parte di TFR che esce dall’azienda e va a un fondo.', perche: 'hai scelto il fondo pensione, oppure l’azienda è grande e la versa a un fondo dell’INPS.', calcolo: 'Stipendio utile ÷ 13,5, meno un piccolo contributo.', controlla: 'Se va a un fondo pensione, i versamenti devono comparire sul tuo estratto conto.', fonti: ['covip', 'inpsTfr'] },
+  { re: /preavviso/i, peso: 3, nome: 'Indennità o trattenuta di preavviso', cat: 'competenza', doppio: true, cosa: 'Sono i soldi al posto del periodo di preavviso non lavorato.', perche: 'chi interrompe il rapporto deve avvisare prima: se non lo fa, paga. Se è l’azienda, li ricevi tu; se sei tu, ti vengono tolti.', calcolo: 'Giorni di preavviso mancanti × la paga di un giorno.', controlla: 'Il CCNL dice quanti giorni servono per il tuo livello e la tua anzianità.', fonti: ['normattiva', 'cnel'] },
+
+  /* ----- beni, servizi e rimborsi ----- */
+  { re: /mensa|buoni\s*pasto|ticket/i, peso: 2, nome: 'Buoni pasto / mensa', cat: 'competenza', cosa: 'È il valore dei pasti che l’azienda ti offre.', perche: 'non sono tassati fino a {{buonoCartaceo}} al giorno se di carta e fino a {{buonoElettronico}} se elettronici.', calcolo: 'Giorni lavorati × valore di un buono. Solo la parte sopra il limite è tassata.', controlla: 'Conta i giorni: di solito il buono spetta solo quando lavori.', fonti: ['bilancio2026'] },
+  { re: /(?:trattenut|quota|costo|addebit)\w*\W.*(?:mensa|past[oi]|ticket)|^mensa$/i, peso: 3, nome: 'Trattenuta mensa', cat: 'trattenuta', cosa: 'È la parte dei pasti che paghi tu.', perche: 'l’azienda offre la mensa o i buoni, ma una quota resta a tuo carico.', calcolo: 'Numero di pasti × la tua quota.', controlla: 'Conta i pasti che hai fatto davvero nel mese.', fonti: ['cnel'] },
+  { re: /trasfert|diaria/i, peso: 2, nome: 'Trasferta', cat: 'competenza', cosa: 'È un compenso perché hai lavorato fuori dal comune della tua sede.', perche: 'copre il disagio e le spese. Non è tassato fino a {{trasfertaItalia}} al giorno in Italia e {{trasfertaEstero}} all’estero; il limite scende se vitto o alloggio sono rimborsati a parte.', calcolo: 'Giorni di trasferta × importo al giorno.', controlla: 'Conta i giorni e confronta l’importo con il limite non tassato.', fonti: ['adeTrasferte'] },
+  { re: /rimbors\w*(?!.*\b730\b)|pie\W*di\s+lista|chilometric/i, peso: 2, nome: 'Rimborso spese', cat: 'competenza', cosa: 'Ti restituiscono soldi che hai speso per lavoro.', perche: 'per esempio viaggi, pasti o chilometri con la tua auto.', calcolo: 'La somma delle spese che hai documentato, oppure chilometri × una tariffa.', controlla: 'Confronta con la nota spese che hai consegnato: non dovrebbe essere tassato.', fonti: ['adeTrasferte'] },
+  { re: /fringe|benefit|auto\s+(?:aziendale|uso)|uso\s+promiscuo/i, peso: 3, nome: 'Fringe benefit', cat: 'dato', doppio: true, cosa: 'È il valore di un bene che l’azienda ti dà, come l’auto o il telefono.', perche: 'anche se non sono soldi, per il fisco è come se lo fossero: possono aumentare le tasse.', calcolo: 'Un valore stabilito dalla legge o il prezzo del bene.', controlla: 'Se in un anno superi {{fringe}} ({{fringeFigli}} con figli a carico) viene tassato tutto, non solo la parte in più.', fonti: ['adeFringe'] },
+  { re: /welfare/i, peso: 4, nome: 'Welfare aziendale', cat: 'competenza', cosa: 'Sono beni e servizi al posto dei soldi: per esempio buoni acquisto, visite mediche o rimborsi scolastici.', perche: 'per te non sono tassati, se restano nei limiti.', calcolo: 'Il valore messo a disposizione dall’azienda. Per i buoni acquisto il limite è {{fringe}} l’anno, {{fringeFigli}} con figli a carico.', controlla: 'Guarda la scadenza: spesso quello che non usi si perde.', fonti: ['adeFringe'] },
+  { re: /\bvitto\b|\balloggio\b/i, peso: 2, nome: 'Vitto e alloggio / indennità sostitutiva', cat: 'competenza', cosa: 'È il valore dei pasti e della stanza, per chi vive dove lavora.', perche: 'colf e badanti conviventi ne hanno diritto: se non li ricevono, gli spetta una somma al loro posto.', calcolo: 'Giorni × un importo fissato ogni anno dal contratto del lavoro domestico.', controlla: 'Durante le ferie questa somma di solito spetta in denaro.', fonti: ['cnel'] },
+
+  /* ----- scuola, pubblico e altri settori ----- */
+  { re: /retribuzione\s+professionale\s+docent|\brpd\b/i, peso: 4, nome: 'Retribuzione professionale docenti (RPD)', cat: 'competenza', cosa: 'È una parte fissa dello stipendio degli insegnanti.', perche: 'il contratto della scuola la riconosce ai docenti oltre allo stipendio base.', calcolo: 'Una cifra al mese che cresce con gli anni di servizio.', controlla: 'Con una supplenza breve può essere ridotta in base ai giorni.', fonti: ['cnel'] },
+  { re: /compenso\s+individuale\s+accessorio|\bcia\b/i, peso: 4, nome: 'Compenso individuale accessorio (CIA)', cat: 'competenza', cosa: 'È una parte fissa dello stipendio del personale ATA della scuola.', perche: 'il contratto della scuola la aggiunge allo stipendio base.', calcolo: 'Una cifra al mese che dipende dalla qualifica.', controlla: 'Deve essere uguale ogni mese, se lavori tutto il mese.', fonti: ['cnel'] },
+  { re: /indennit\w*\s+(?:di\s+)?(?:amministrazione|ente)\b/i, peso: 3, nome: 'Indennità di amministrazione o ente', cat: 'competenza', cosa: 'È una parte dello stipendio dei dipendenti pubblici.', perche: 'dipende dal ministero o dall’ente in cui lavori.', calcolo: 'Una cifra fissa al mese per ogni qualifica.', controlla: 'Verifica la tabella del contratto del tuo ente.', fonti: ['cnel'] },
+  { re: /indennit\w*\s+(?:di\s+)?disponibilit|mancata\s+missione/i, peso: 3, nome: 'Indennità di disponibilità', cat: 'competenza', cosa: 'È un compenso per chi è assunto da un’agenzia e aspetta la prossima missione.', perche: 'anche senza lavorare resti a disposizione dell’agenzia.', calcolo: 'Una cifra al mese, ridotta se hai lavorato per una parte del mese.', controlla: 'Verifica quanti giorni eri senza missione.', fonti: ['cnel'] },
+  { re: /\bfis\b.*scuol|fondo\s+(?:d\W*)?istitut|\bmof\b/i, peso: 4, nome: 'Compenso dal fondo d’istituto (scuola)', cat: 'competenza', cosa: 'È il pagamento di attività in più fatte a scuola.', perche: 'ogni scuola ha un fondo per progetti, commissioni e corsi. Attenzione: qui FIS non è il fondo dell’INPS.', calcolo: 'Ore o incarichi × l’importo del contratto della scuola.', controlla: 'Confronta con gli incarichi che ti ha dato il dirigente.', fonti: ['cnel'] },
+
+  /* ----- trattenute varie ----- */
+  { re: /(?:assenz|permess|aspettativ|conged)\w*\W.*(?:non\s+retrib|ingiustific)|\bscioper|(?:trattenut|detrazion)\w*\s+(?:ore|gg|giorn)|ore\s+(?:non\s+lavorate|perse)|^assenz|^ritard/i, peso: 4, nome: 'Assenza non retribuita', cat: 'trattenuta', cosa: 'Sono ore o giorni in cui non hai lavorato e che non vengono pagati.', perche: 'per esempio uno sciopero, un permesso non pagato o un’assenza non giustificata.', calcolo: 'Ore o giorni di assenza × la tua paga.', controlla: 'Confronta con i giorni in cui sei mancato davvero.', fonti: ['normattiva', 'cnel'] },
+  { re: /cession|pignoram|delegazion/i, peso: 3, nome: 'Cessione del quinto / pignoramento', cat: 'trattenuta', cosa: 'È la rata di un prestito o di un debito, tolta direttamente dallo stipendio.', perche: 'l’azienda la versa per te a chi deve riceverla.', calcolo: 'È una cifra fissa al mese. Per legge, di regola, non può superare un quinto dello stipendio netto.', controlla: 'Segna quante rate mancano e verifica che si fermi alla fine.', fonti: ['normattiva'] },
+  { re: /prestit|(?:recuper|trattenut)\w*\W.*(?:anticip|accont)|\baccont|\banticip/i, peso: 2, nome: 'Prestito o anticipo da recuperare', cat: 'trattenuta', cosa: 'Stai restituendo soldi che avevi già ricevuto.', perche: 'avevi chiesto un anticipo sullo stipendio o un prestito all’azienda.', calcolo: 'La somma ricevuta, tutta insieme o divisa in rate.', controlla: 'Cerca la busta, o il bonifico, in cui hai ricevuto l’anticipo.', fonti: ['normattiva'] },
+  { re: /\baccont|\banticip/i, peso: 2, nome: 'Acconto o anticipo ricevuto', cat: 'competenza', cosa: 'Ti stanno dando in anticipo una parte di soldi.', perche: 'hai chiesto un anticipo, o l’azienda paga prima una parte.', calcolo: 'È la cifra concordata.', controlla: 'Nelle prossime buste verrà tolta: segnati l’importo.', fonti: ['normattiva'] },
+  { re: /sindacal|sindacat|\bcgil\b|\bcisl\b|\buil\b|\bugl\b/i, peso: 2, nome: 'Quota sindacale', cat: 'trattenuta', cosa: 'È l’iscrizione a un sindacato.', perche: 'hai firmato una delega: l’azienda trattiene la quota e la versa al sindacato.', calcolo: 'Di solito una piccola percentuale della paga base.', controlla: 'È una tua scelta: puoi smettere quando vuoi, con una comunicazione scritta.', fonti: ['normattiva'] },
+  { re: /\bmult[ae]\b|disciplinar|sanzion/i, peso: 3, nome: 'Multa disciplinare', cat: 'trattenuta', cosa: 'È una sanzione dell’azienda.', perche: 'viene da una contestazione disciplinare, che deve esserti arrivata per iscritto.', calcolo: 'Ore di paga: per legge una multa non può superare 4 ore della paga base.', controlla: 'Se non hai ricevuto una contestazione scritta, o non sei d’accordo, parlane con un sindacato.', fonti: ['normattiva'] },
+  { re: /risarcim|\bdann[oi]\b/i, peso: 3, nome: 'Risarcimento danni', cat: 'trattenuta', cosa: 'L’azienda ti chiede di pagare un danno.', perche: 'sostiene che hai causato una perdita, per esempio rompendo un attrezzo.', calcolo: 'La cifra che l’azienda ha contestato.', controlla: 'Deve esserti stata contestata per iscritto. Se non sei d’accordo, fatti aiutare da un sindacato.', fonti: ['normattiva', 'patronato'] },
 ];
 
-function espandiAbbreviazioniVoce(value) {
-  return String(value || '')
-    .replace(/\bretr\.(?=\s|$)/gi, 'retribuzione')
-    .replace(/\bmagg\.(?=\s|$)/gi, 'maggiorazione')
-    .replace(/\bind\.(?=\s|$)/gi, 'indennità')
-    .replace(/\bstraord\.(?=\s|$)/gi, 'straordinario')
-    .replace(/\bfest\.(?=\s|$)/gi, 'festività')
-    .replace(/\bperm\.(?=\s|$)/gi, 'permesso')
-    .replace(/\baddiz\.(?=\s|$)/gi, 'addizionale')
-    .replace(/\bcontr\.(?=\s|$)/gi, 'contributo')
-    .replace(/\brimb\.(?=\s|$)/gi, 'rimborso');
+/* Nomi da mostrare al posto di quelli tecnici. Chi non è in elenco mostra `nome`. */
+const NOMI_SEMPLICI = {
+  'Contributi INPS (IVS)': 'Pensione (INPS)', 'Contributo IVS (INPS)': 'Pensione (INPS)', 'Contributo FIS': 'Fondo FIS', 'Contributo FIS (Fondo Integrazione Salariale)': 'Fondo FIS',
+  'IRPEF': 'Tasse allo Stato (IRPEF)', 'Ritenute IRPEF': 'Tasse allo Stato (IRPEF)',
+  'Addizionale regionale': 'Tassa della Regione', 'Addizionale regionale (a rate)': 'Tassa della Regione',
+  'Addizionale comunale': 'Tassa del Comune', 'Addizionale comunale (a rate)': 'Tassa del Comune',
+  'Conguaglio': 'Conto finale delle tasse', 'Assistenza fiscale (730)': 'Risultato del 730', 'Rimborso da 730': 'Rimborso del 730',
+  'Sanità integrativa': 'Assicurazione sanitaria', 'Contributo Fondo FAST (sanità integrativa)': 'Assicurazione sanitaria',
+  'Fondo pensione negoziale': 'Fondo pensione', 'Cessione del quinto / pignoramento': 'Rata di un prestito', 'Quota sindacale': 'Quota del sindacato',
+  'Ferie': 'Ferie usate', 'Ferie godute': 'Ferie usate', 'ROL': 'Permessi usati', 'Permessi ROL goduti': 'Permessi usati', 'Permessi retribuiti / banca ore': 'Permessi usati',
+  'Straordinario': 'Straordinari', 'Lavoro supplementare part-time': 'Ore in più (part-time)', 'Festività retribuita': 'Giorno di festa pagato',
+  'Maggiorazione per lavoro festivo': 'Extra per lavoro festivo', 'Maggiorazione per riposo settimanale spostato': 'Extra per riposo spostato', 'Lavoro notturno': 'Extra per lavoro di notte',
+  'Rateo 13ª mensilità': 'Pezzo di tredicesima', 'Rateo 14ª mensilità': 'Pezzo di quattordicesima',
+  'Accantonamento Cassa Edile ferie e gratifica': 'Ferie e gratifica (Cassa Edile)', 'Prestito o anticipo da recuperare': 'Anticipo da restituire',
+  'TFR pagato (liquidazione o anticipo)': 'Liquidazione (TFR) pagata', 'Indennità o trattenuta di preavviso': 'Preavviso',
+  'Cassa integrazione (integrazione salariale)': 'Cassa integrazione', 'Maternità/congedi': 'Maternità o congedo',
+};
+
+/* ---------- Normalizzazione di abbreviazioni ed errori di lettura ---------- */
+const ABBREVIAZIONI_VOCE = [
+  [/\bTRATT\b\.?(?=\s*INTEG)/g, 'TRATTAMENTO '], [/(?<=TRATTAMENTO\s+)INTEG\w*\.?/g, 'INTEGRATIVO'],
+  [/\b(?:DETRAZ|TRATT)\b\.?(?=\s*(?:ORE|GG|GIORN))/g, 'TRATTENUTA '], [/\bTRATT\b\.?/g, 'TRATTENUTA '], [/\bDETRAZ\b\.?/g, 'DETRAZIONE '],
+  [/\bIMP\b\.?(?=\s*SOST)/g, 'IMPOSTA '], [/\bSOST\b\.?/g, 'SOSTITUTIVA '], [/\bIMPON\b\.?/g, 'IMPONIBILE '],
+  [/\bRETRIB\b\.?|\bRETR\b\.?/g, 'RETRIBUZIONE '], [/\bMAGG(?:IORAZ|\W?NE)?\b\.?/g, 'MAGGIORAZIONE '], [/\bIND(?:ENN)?\b\.?/g, 'INDENNITA '], [/\b(?:STRAORD|STR)\b\.?/g, 'STRAORDINARIO '],
+  [/\bFEST\b(?:\.?TA\b)?\.?/g, 'FESTIVITA '], [/\bDONAZ\b\.?/g, 'DONAZIONE '], [/\bPERM\b\.?/g, 'PERMESSO '], [/\bADD(?:IZ)?(?:\W?LE)?\b\.?/g, 'ADDIZIONALE '], [/\b(?:CONTR|CTR|CTB)\b\.?/g, 'CONTRIBUTO '],
+  [/\bRIMB\b\.?/g, 'RIMBORSO '], [/\bRIT\b\.?/g, 'RITENUTA '], [/\bNOTT\b\.?/g, 'NOTTURNO '], [/\bDOM\b\.?/g, 'DOMENICALE '], [/\bORD\b\.?/g, 'ORDINARIO '],
+  [/\bSUPPL\b\.?/g, 'SUPPLEMENTARE '], [/\bANZ\b\.?/g, 'ANZIANITA '], [/\bINTEGR(?:AZ)?\b\.?/g, 'INTEGRAZIONE '], [/\bMENS\b\.?/g, 'MENSILITA '], [/\bLAV\b\.?/g, 'LAVORO '],
+  [/\bLIQ\b\.?/g, 'LIQUIDAZIONE '], [/\bANTIC\b\.?/g, 'ANTICIPO '], [/\bACC\b\.?/g, 'ACCONTO '], [/\bSIND\b\.?/g, 'SINDACALE '], [/\bPREV\b\.?/g, 'PREVIDENZIALE '],
+  [/(?<=ADDIZIONALE\W+)COM(?:\W?LE)?\b\.?/g, 'COMUNALE '], [/(?<=ADDIZIONALE\W+)REG(?:\W?LE)?\b\.?/g, 'REGIONALE '],
+];
+/* Parole che l'OCR spezza spesso in due ("FER IE"): si ricompongono solo queste. */
+const PAROLE_SPEZZATE = ['FERIE', 'PERMESSI', 'PERMESSO', 'STRAORDINARIO', 'RETRIBUZIONE', 'TRATTENUTA', 'CONTRIBUTO', 'ADDIZIONALE', 'INDENNITA', 'MALATTIA', 'FESTIVITA', 'MAGGIORAZIONE', 'TREDICESIMA', 'RIMBORSO']
+  .map(word => [new RegExp(`\\b${word.split('').join(' ?')}\\b`, 'g'), word]);
+
+function normalizzaVoce(value) {
+  let text = String(value == null ? '' : value)
+    // "l" minuscola al posto di "I" in una parola maiuscola: lVS, lNDENNITA, PERMESSl
+    .replace(/(^|[^A-Za-z])l(?=[A-Z]{2})/g, '$1I').replace(/([A-Z])[l|](?=[A-Z])/g, '$1I').replace(/([A-Z]{3})[l|](?![A-Za-z])/g, '$1I')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[’`´]/g, "'");
+  text = text
+    .replace(/(?<![A-Z])(?:[A-Z] ){3,}[A-Z](?![A-Z])/g, match => match.replace(/ /g, '')) // S T R A O R D.
+    // zero e uno dentro una parola; i numeri veri (730, L.104, 13MA) restano numeri
+    .replace(/(?<=[A-Z])0(?=[A-Z])/g, 'O').replace(/(?<=[A-Z]{3})0(?![0-9A-Z])/g, 'O').replace(/(?<=[A-Z])1(?=[A-Z])/g, 'I');
+  for (const [re, word] of PAROLE_SPEZZATE) text = text.replace(re, word);
+  for (const [re, word] of ABBREVIAZIONI_VOCE) text = text.replace(re, word);
+  return text.replace(/\.(?=[A-Z]{2})/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /* Somiglianza locale per abbreviazioni ed errori OCR. Si usa solo oltre una
@@ -620,8 +706,7 @@ const VOCI_SEMANTICHE = [
 
 const SEMANTIC_STOP = new Set(['DEL', 'DELLA', 'DELLE', 'PER', 'CON', 'ALLA', 'DAL', 'NEL', 'VOCE', 'IMPORTO', 'MESE']);
 function semanticText(value) {
-  return espandiAbbreviazioniVoce(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase().replace(/[^A-Z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return normalizzaVoce(value).replace(/[^A-Z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function semanticTokens(value) {
   return semanticText(value).split(' ').filter(token => token.length >= 3 && !SEMANTIC_STOP.has(token));
@@ -671,7 +756,7 @@ function semanticVoiceMatch(description) {
   let best = null;
   for (const concept of [...VOCI_SEMANTICHE, ...sectorHints]) {
     const [name, ...aliases] = concept;
-    const score = Math.max(...aliases.map(alias => semanticSimilarity(description, alias)));
+    const score = Math.max(0, ...aliases.filter(alias => condivideParolaPropria(description, alias)).map(alias => semanticSimilarity(description, alias)));
     if (!best || score > best.score) best = { name, score };
   }
   const threshold = semanticTokens(description).length >= 2 ? .46 : .68;
@@ -686,6 +771,74 @@ function semanticVoiceMatch(description) {
   };
 }
 
+/* Parole che compaiono in troppe voci diverse: da sole non bastano a indovinare un nome. */
+const SEMANTIC_GENERICHE = /^(?:CONTRIBUT|INDENNIT|FONDO|MENSILIT|RETRIBUZION|COMPENS|LAVOR|QUOT|PREMI|PREVIDENZ|RITENUT|TRATTENUT|ORE$|STIPENDI)/;
+/* Lettere che a bassa risoluzione si confondono: "in"→"m", "ri"→"n" (ordinaria → ordmana). */
+function formaOcr(token) {
+  return token.replace(/RN|IN|NI/g, 'M').replace(/RI|IR/g, 'N');
+}
+function condivideParolaPropria(description, alias) {
+  const own = semanticTokens(description).filter(token => !SEMANTIC_GENERICHE.test(token));
+  const other = semanticTokens(alias).filter(token => !SEMANTIC_GENERICHE.test(token));
+  if (!other.length) return semanticText(description) === semanticText(alias);
+  return own.some(a => other.some(b => {
+    const ocrA = formaOcr(a), ocrB = formaOcr(b);
+    return Math.min(semanticEditDistance(a, b) / Math.max(a.length, b.length),
+      semanticEditDistance(ocrA, ocrB) / Math.max(ocrA.length, ocrB.length)) <= .34;
+  }));
+}
+
+/* Sotto questa soglia la voce viene mostrata come "da verificare", con il motivo. */
+const SOGLIA_CONFIDENZA = .65;
+const PUNTI_LATO_OPPOSTO = 25;
+
+function latoVoce(voce) {
+  if (voce.competenza != null && voce.trattenuta == null) return 'competenza';
+  if (voce.trattenuta != null && voce.competenza == null) return 'trattenuta';
+  return null;
+}
+
+/* Sceglie la regola con il punteggio più alto: peso della regola, parte di testo
+   riconosciuta e coerenza con la colonna in cui si trova l'importo. */
+function regolaMigliore(voce) {
+  const description = String(voce.descrizione || '').trim();
+  const texts = [...new Set([description, normalizzaVoce(description)])].filter(Boolean);
+  const side = latoVoce(voce);
+  const found = [];
+  for (const rule of VOCI_PATTERN) {
+    let covered = 0;
+    for (const text of texts) {
+      rule.re.lastIndex = 0;
+      const match = rule.re.exec(text);
+      if (match) covered = Math.max(covered, Math.min(1, Math.max(1, match[0].length) / text.length));
+    }
+    if (!covered) continue;
+    const opposite = !!side && !rule.doppio && rule.cat !== 'dato' && rule.cat !== side;
+    const dataWithMoney = !!side && !rule.doppio && rule.cat === 'dato';
+    found.push({ rule, opposite, points: rule.peso * 10 + covered * 4.9 - (opposite ? PUNTI_LATO_OPPOSTO : 0) - (dataWithMoney ? 5 : 0) });
+  }
+  // A parità di punti decide il nome: mai la posizione nell'elenco.
+  found.sort((a, b) => b.points - a.points || a.rule.nome.localeCompare(b.rule.nome));
+  return found[0] || null;
+}
+
+const SALDO_RE = /^(?:Ferie|Permessi retribuiti|ROL|Ex festività)/;
+function esito(info, voce, confidenza, motivo = '') {
+  const side = latoVoce(voce);
+  // La colonna stampata vince sempre sul lato "naturale" della voce.
+  const cat = side || (info.doppio ? 'dato' : info.cat);
+  const reading = Number(voce.meta && voce.meta.confidence);
+  if (voce.meta && voce.meta.latoIncerto) {
+    confidenza = Math.min(confidenza, .5);
+    motivo = 'Dal nome non si capisce se è un guadagno o una trattenuta: controlla la colonna sul cedolino.';
+  } else if (Number.isFinite(reading) && reading < .7 && confidenza >= SOGLIA_CONFIDENZA) {
+    confidenza = Math.min(confidenza, .6);
+    motivo = 'Questa riga potrebbe essere stata letta male: confronta nome e importo con il cedolino.';
+  }
+  const daVerificare = confidenza < SOGLIA_CONFIDENZA;
+  return Object.assign({}, info, { cat, confidenza, daVerificare, motivo: daVerificare ? motivo : '' });
+}
+
 function classificaVoceBase(voce) {
   const v = voce || {};
   if (v.categoriaManuale || v.nomeManuale) {
@@ -695,62 +848,76 @@ function classificaVoceBase(voce) {
       cat: categories[v.categoriaManuale] || (v.trattenuta != null ? 'trattenuta' : (v.competenza != null ? 'competenza' : 'dato')),
       cosa: 'Classificazione confermata o corretta sul dispositivo. BustaChiara la riutilizzerà per descrizioni uguali dello stesso software paghe.',
       controlla: 'La classificazione locale aiuta a leggere la voce, ma quantità e importi vanno comunque confrontati col cedolino.',
+      confidenza: 1, daVerificare: false, motivo: '',
     };
   }
   const code = String(v.codice || '').toUpperCase();
-  if (code && VOCI_CODICI[code]) return VOCI_CODICI[code];
+  if (code && VOCI_CODICI[code]) return esito(VOCI_CODICI[code], v, .97);
   const description = String(v.descrizione || '').trim();
-  const expandedDescription = espandiAbbreviazioniVoce(description);
-  for (const pattern of VOCI_PATTERN) {
-    pattern.re.lastIndex = 0;
-    if (pattern.re.test(description) || (expandedDescription !== description && pattern.re.test(expandedDescription))) return pattern;
+  const best = regolaMigliore(v);
+  const semantic = !best || best.rule.peso < 1 ? semanticVoiceMatch(description) : null;
+  if (best && !(semantic && semantic.semanticScore >= .6)) {
+    let rule = best.rule;
+    // "Ferie 26 ORE" senza importo è un saldo: dice quanto riposo hai, non quanto ti pagano.
+    if (latoVoce(v) == null && v.rifQta != null && SALDO_RE.test(rule.nome)) rule = VOCI_PATTERN.find(item => item.nome === 'Rateo maturato o liquidato');
+    if (best.opposite) return esito(rule, v, .45, `Il nome fa pensare a una ${rule.cat === 'trattenuta' ? 'trattenuta' : 'somma a tuo favore'}, ma l’importo è nella colonna opposta: controlla il cedolino.`);
+    if (rule.peso < 1) return esito(rule, v, .6, 'È un nome generico: ogni azienda può usarlo per cose diverse. Chiedi all’ufficio paghe a cosa si riferisce.');
+    return esito(rule, v, rule.peso >= 2 ? .92 : .85);
   }
-  const semantic = semanticVoiceMatch(description);
   if (semantic) {
     const side = v.trattenuta != null ? 'trattenuta' : (v.competenza != null ? 'competenza' : semantic.cat);
-    return Object.assign({}, semantic, {
+    const exact = semantic.semanticScore >= .9;
+    return esito(Object.assign({}, semantic, {
       cat: semantic.cat === 'dato' ? side : semantic.cat,
       cosa: `${semantic.cosa} Riconoscimento offline per somiglianza ${Math.round(semantic.semanticScore * 100)}%; la causale originale resta “${description}”.`,
-    });
+    }), v, exact ? .8 : Math.min(.6, semantic.semanticScore), `Il nome somiglia a “${semantic.nome}”, ma non è identico: può essere un’abbreviazione o un errore di lettura.`);
   }
   if (v.costoAzienda != null || v.cDitta) {
-    return {
+    return esito({
       nome: 'Costo a carico dell’azienda',
       cat: 'dato',
       cosa: 'Importo informativo sostenuto dal datore: non viene sottratto dal tuo netto.',
       controlla: 'Non sommarlo alle trattenute del dipendente.',
-    };
+    }, v, .8);
   }
+  // Nessun nome riconosciuto, ma una percentuale uguale all'aliquota INPS è un indizio serio.
+  if (v.trattenuta != null && v.rifUnita === '%' && v.rifQta != null) {
+    const rates = FISCO[annoRegole()];
+    if ([rates.ivs, rates.ivs + rates.cigs, rates.ivsApprendisti].some(rate => Math.abs(rate - Number(v.rifQta)) < .006)) {
+      return esito(VOCI_PATTERN.find(item => item.nome === 'Contributi INPS (IVS)'), v, .6, 'Il nome non è chiaro: l’ho riconosciuta dalla percentuale, uguale a quella dei contributi INPS.');
+    }
+  }
+  const unknown = 'Nome non riconosciuto: può essere una voce decisa dalla tua azienda. Chiedi all’ufficio paghe a cosa si riferisce.';
   if (!description) {
-    return {
+    return esito({
       nome: 'Riga senza descrizione',
       cat: 'dato',
       cosa: 'Il documento non ha fornito una descrizione leggibile. La riga non va interpretata automaticamente come denaro ricevuto o trattenuto.',
       controlla: 'Confronta codice e posizione con il PDF originale.',
-    };
+    }, v, .2, 'Questa riga non ha un nome leggibile: cerca sul cedolino a cosa corrisponde.');
   }
   if (v.trattenuta != null) {
-    return {
+    return esito({
       nome: code ? `Trattenuta gestionale ${code}` : 'Trattenuta aziendale',
       cat: 'trattenuta',
       cosa: `È un importo sottratto indicato con la causale originale “${description}”. La posizione nella colonna trattenute è certa, mentre la natura precisa può dipendere dal gestionale o da un accordo aziendale.`,
       controlla: 'Controlla base, quantità ed eventuale accordo collegato alla causale originale.',
-    };
+    }, v, .35, unknown);
   }
   if (v.competenza != null) {
-    return {
+    return esito({
       nome: v.base != null && v.rifQta != null ? 'Competenza calcolata a quantità' : (code ? `Competenza gestionale ${code}` : 'Competenza aziendale'),
       cat: 'competenza',
       cosa: `È un importo riconosciuto a tuo favore con la causale originale “${description}”. Può derivare dal CCNL, da un accordo locale o da una voce specifica del gestionale.`,
       controlla: v.base != null && v.rifQta != null ? 'Verifica che base × quantità sia coerente con l’importo.' : 'Verifica il riferimento nel contratto o nell’accordo aziendale.',
-    };
+    }, v, .35, unknown);
   }
-  return {
+  return esito({
     nome: 'Dato di calcolo del cedolino',
     cat: 'dato',
     cosa: 'È una base, quantità o informazione tecnica usata nei calcoli e non necessariamente incide direttamente sul netto.',
     controlla: 'Non considerarlo automaticamente una competenza o una trattenuta.',
-  };
+  }, v, .4, unknown);
 }
 
 /* Il cedolino dice spesso "che cosa" è una riga, ma non perché esiste.
@@ -796,6 +963,7 @@ const PERCHE_VOCI = [
 function completaSpiegazioneVoce(info) {
   if (!info) return info;
   const cosa = String(info.cosa || '').trim();
+  if (info.perche) return Object.assign({}, info, { cosaBreve: cosa, cosa: `${cosa} Perché compare: ${info.perche}` });
   if (/\bPerché\s+(?:esiste|compare)\b/i.test(cosa)) return info;
   const specifica = PERCHE_VOCI.find(item => item.re.test(String(info.nome || '')));
   let perche = specifica && specifica.testo;
@@ -807,10 +975,16 @@ function completaSpiegazioneVoce(info) {
 
 function classificaVoce(voce, anno) {
   const info = completaSpiegazioneVoce(classificaVoceBase(voce));
-  if (!/\{\{/.test(`${info.cosa} ${info.controlla}`)) return info;
-  return Object.assign({}, info, {
-    cosa: testoAnno(info.cosa, anno), controlla: testoAnno(info.controlla, anno),
-    annoRegole: annoRegole(anno), // la persona deve sapere di che anno sono i numeri
+  if (NOMI_SEMPLICI[info.nome]) info.semplice = NOMI_SEMPLICI[info.nome];
+  const campi = ['cosa', 'cosaBreve', 'perche', 'calcolo', 'controlla'].filter(campo => info[campo]);
+  const chiavi = [...new Set(campi.flatMap(campo => [...info[campo].matchAll(/\{\{(\w+)\}\}/g)].map(match => match[1])))];
+  if (!chiavi.length) return info;
+  const regole = annoRegole(anno);
+  const usate = chiavi.map(chiave => FISCO[regole].soglie[chiave]).filter(soglia => soglia && soglia.v);
+  return Object.assign({}, info, Object.fromEntries(campi.map(campo => [campo, testoAnno(info[campo], anno)])), {
+    // La persona deve sapere di che anno sono i numeri e da dove vengono.
+    annoRegole: usate.length ? regole : undefined,
+    fontiAnno: [...new Set(usate.map(soglia => soglia.fonte))],
   });
 }
 

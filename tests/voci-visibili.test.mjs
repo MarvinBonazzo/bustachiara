@@ -68,4 +68,9 @@ const future = vociHTML({ periodo: { anno: 2031, mese: 1 }, voci: [{ descrizione
 assert.match(future, /le regole 2031 non sono ancora nell’app/);
 assert.match(future, /Verifica su:/);
 
+// Una voce poco sicura si riconosce a colpo d'occhio e spiega perché.
+const doubtful = vociHTML({ voci: [{ descrizione: 'Zeta speciale', competenza: 40 }, { descrizione: 'Straordinario', competenza: 60 }], totali: {}, tfr: {}, ratei: {} });
+assert.equal((doubtful.match(/class="da-verificare"/g) || []).length, 1);
+assert.match(doubtful, /Nome non riconosciuto/);
+
 console.log(`OK — schermata Voci: ${checked} importi, nessuno nascosto`);

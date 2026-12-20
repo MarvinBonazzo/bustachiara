@@ -283,6 +283,7 @@ table.voci input.code { width: 64px; text-align: left; }
 .voce { border-top: 1px solid var(--sep-soft); }
 .voce > summary { min-height: 56px; padding: 12px; }
 .voce-name { flex: 1; min-width: 0; }
+.da-verificare { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--warn-bg); color: #6b3f00; font-size: 12px; font-weight: 650; white-space: nowrap; }
 .voce-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .voce-body { display: flex; flex-direction: column; gap: 12px; margin: 0 12px 14px; padding: 16px; border-radius: 14px; background: var(--bg); }
 .voce-body p { margin: 0; font-size: 16px; }

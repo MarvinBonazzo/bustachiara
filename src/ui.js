@@ -246,6 +246,7 @@ function controlloUtileVoce(v, spiegazione = spiegaVoce(v)) {
   const uncertain = Number.isFinite(confidence) && confidence < .7;
   const calculation = Parser.calcoloVoce(v);
   if (calculation && !calculation.ok) return 'Il calcolo base × quantità non coincide con l’importo: confronta questa riga col documento.';
+  if (spiegazione.daVerificare && spiegazione.motivo) return spiegazione.motivo;
   if (uncertain) return spiegazione.controlla || 'La lettura di questa riga non è abbastanza sicura: confronta nome e importo col documento.';
   return '';
 }
@@ -1508,6 +1509,12 @@ function unitaTempo(unit, value) {
 
 /* Nome comprensibile a chiunque; se non lo riconosco resta quello della base dati. */
 function nomeSemplice(v, s = spiegaVoce(v)) {
+  // Il dizionario ha già deciso: qui si adatta solo l'unità di misura.
+  if (s.peso != null || s.semplice) {
+    if (s.nome === 'Retribuzione ordinaria') return isOre(v.rifUnita) ? 'Ore lavorate' : isGiorni(v.rifUnita) ? 'Giorni lavorati' : 'Stipendio del mese';
+    if (/^(?:Tredicesima|Quattordicesima)$/.test(s.nome) && isOre(v.rifUnita) && Number(v.rifQta) < 40) return `Pezzo di ${s.nome.toLowerCase()}`;
+    return s.semplice || s.nome;
+  }
   const t = `${v.descrizione || ''} ${s.nome || ''}`;
   if (v.trattenuta != null) {
     if (/ritenut\w*\s+irpef|irpef\s+(?:a\s+)?debito|ritenute\s+fiscali/i.test(t)) return 'Tasse allo Stato (IRPEF)';
@@ -1640,6 +1647,7 @@ function nettoPrecedente(record) {
 }
 
 function testoControlloSemplice(finding) {
+  if (finding.semplice) return finding.semplice;
   if (/CCNL non identificato/i.test(finding.titolo)) return 'Non ho riconosciuto il contratto. Apri “Modifica dati” e selezionalo confrontando il cedolino.';
   if (/quadratur|somma/i.test(`${finding.titolo} ${finding.area}`)) return 'Un totale non coincide con la somma delle righe lette. Confronta competenze, trattenute e netto col documento.';
   if (/paga base sotto/i.test(finding.titolo)) return 'La paga base sembra inferiore al riferimento disponibile. Falla controllare prima di trarre conclusioni.';
@@ -1651,6 +1659,22 @@ function controlliSempliciHTML(findings) {
   const urgent = findings.filter(finding => finding.livello === 'alert' || finding.livello === 'warn').slice(0, 4);
   if (!urgent.length) return `<p class="all-good"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>I controlli automatici non hanno trovato niente di strano.</p>`;
   return `<section class="card to-check"><h2>${urgent.length === 1 ? '1 cosa da controllare' : `${urgent.length} cose da controllare`}</h2>${urgent.map(finding => `<div class="to-check-item"><b>${esc(finding.titolo)}</b><p>${esc(testoControlloSemplice(finding))}</p></div>`).join('')}</section>`;
+}
+
+/* Voci lette con poca sicurezza e righe non capite: si dicono sempre, anche se i conti tornano. */
+function vociDaVerificare(r) {
+  const anno = r.periodo && r.periodo.anno;
+  const found = [];
+  const doubtful = (r.voci || []).filter(v => (v.competenza != null || v.trattenuta != null) && controlloUtileVoce(v, spiegaVoce(v, anno)));
+  if (doubtful.length) {
+    const names = doubtful.slice(0, 3).map(v => `“${v.descrizione || 'riga senza nome'}”`).join(', ');
+    found.push({ livello: 'warn', area: 'Voci', titolo: doubtful.length === 1 ? '1 voce da verificare' : `${doubtful.length} voci da verificare`,
+      semplice: `${names}${doubtful.length > 3 ? ` e altre ${doubtful.length - 3}` : ''}: apri Voci per leggere il motivo.` });
+  }
+  const unread = r.meta && r.meta.righeNonCapite;
+  if (unread && unread.length) found.push({ livello: 'warn', area: 'Voci', titolo: unread.length === 1 ? 'Una riga non l’ho capita' : `${unread.length} righe non le ho capite`,
+    semplice: `${unread.slice(0, 3).join(', ')}: se sono soldi dati o tolti, aggiungile da “Modifica dati”.` });
+  return found;
 }
 
 const FLOW_COLORS = { netto: 'var(--brand)', contributi: 'var(--c-pensione)', tasse: 'var(--c-tasse)', altre: 'var(--c-altro)' };
@@ -1704,7 +1728,7 @@ function renderRiassunto(id) {
   if (!r) return false;
   currentDetailId = r.id;
   const ccnl = r.ccnlId ? ccnlById(r.ccnlId) : null;
-  const findings = eseguiControlli(r, ccnl, Store.data.records);
+  const findings = [...vociDaVerificare(r), ...eseguiControlli(r, ccnl, Store.data.records)];
   const extra = extraDelMese(r);
   const ferie = saldoRateo(r, 'ferie'), permessi = saldoRateo(r, 'permessi');
   const tfr = tfrSemplice(r);
@@ -1755,7 +1779,7 @@ function vociHTML(r) {
     const check = controlloUtileVoce(v, s);
     const amount = togli ? v.trattenuta : v.competenza;
     return `<details class="voce">
-      <summary><span class="voce-name">${esc(nomeSemplice(v, s))}</span><span class="voce-amount">${amount != null ? importoFirmato(amount, togli) : ''}</span></summary>
+      <summary><span class="voce-name">${esc(nomeSemplice(v, s))}${check ? ' <span class="da-verificare">da verificare</span>' : ''}</span><span class="voce-amount">${amount != null ? importoFirmato(amount, togli) : ''}</span></summary>
       <div class="voce-body">
         <p>${esc(expl)}</p>
         ${calcoloHTML(calc)}
