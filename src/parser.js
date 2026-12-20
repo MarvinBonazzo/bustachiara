@@ -1190,31 +1190,163 @@ function extractAttendanceTables(rec, allLines) {
 }
 
 /*
+ * Da che lato sta una riga quando non c'è una colonna a dirlo.
+ * Le regole vanno dal segnale più esplicito ("a credito", "trattenuta") al più
+ * debole (il solo argomento della voce): vince la prima che riconosce il testo.
+ * `certo: false` significa che lo stesso nome può stare da entrambi i lati:
+ * decideranno i totali stampati, altrimenti la riga resta segnalata.
+ */
+const ASSENZA_TUTELATA = 'MALATT|MATERN|PATERN|INFORTUN|CONGED|PARENTAL|ALLATTAM|CARENZA';
+const LATO_REGOLE = [
+  { lato: 'competenza', re: /\bA\s+CREDITO\b/ },
+  { lato: 'trattenuta', re: /\bA\s+DEBITO\b/ },
+  { lato: 'trattenuta', re: /\bDETRAZ\w*\.?\s+(?:ORE|GG|GIORN)/ },
+  { lato: 'dato', re: /\bIMPONIBIL|\b(?:IRPEF|IMPOSTA)\s+LORD|\bDETRAZION|\bALIQUOT|\bPROGRESSIV/ },
+  { lato: 'dato', re: /\b(?:FERIE|PERMESS|ROL|R\.O\.L|EX\s*FEST|BANCA\s+ORE).*\b(?:RESIDU|MATURAT|SPETTANT|SALDO)|\b(?:RESIDU|SALDO)\w*\s+(?:FERIE|PERMESS|ROL)/ },
+  { lato: 'dato', re: /\b(?:RETRIBUZIONE|PAGA)\s+(?:UTILE|ORARIA|GIORNALIERA)|\bPREMIO\s+INAIL|\bFRINGE|\bUSO\s+PROMISCUO/ },
+  { lato: 'competenza', re: /\bFIS\b.*SCUOL|\bFONDO\s+(?:D['’]?\s*)?ISTITUT/ },
+  { lato: 'azienda', re: new RegExp(`^(?!.*(?:${ASSENZA_TUTELATA})).*(?:CONTRIBUT|\\bINPS\\b|\\bINAIL\\b|\\bFONDO\\b).*(?:\\bC/?\\s*(?:DITTA|AZIENDA|DATORE)\\b|CARICO\\s+(?:DITTA|AZIENDA|DATORE))`) },
+  { lato: 'trattenuta', re: /\bRESTITUZION\w*\s+(?:TRATT|BONUS|INDEBIT)|\bRAT[AE]\s+(?:RESTITUZ|RIMBORS)/ },
+  { lato: 'trattenuta', re: /\bTRATTENUT|\bRITENUT|\bRIT\.|\bDEBITO\b|\bADDEBIT|\bRECUPER\w*(?!\w*\s+(?:CONTRATT|ORE\b|BANCA|RIPOS))|\bCESSION|\bPIGNOR|\bDELEGAZION|\bPRESTIT|\bMULTA|\bSANZION|\bDISCIPLIN|\bRISARCIMENT/ },
+  { lato: 'trattenuta', re: /\bSCIOPER|\bNON\s+RETRIB|\bINGIUSTIFICAT|\bORE\s+NON\s+LAVORATE/ },
+  { lato: 'competenza', re: new RegExp(`^(?!.*(?:CONTRIBUT|\\bFONDO\\b)).*(?:${ASSENZA_TUTELATA}|INTEGRAZION\\w*\\s+SALARIAL|\\bASSEGNO\\s+(?:ORDINARIO|FIS))`) },
+  { lato: 'competenza', re: /\bBONUS\b|\bTRATT(?:AMENTO|\.)?\s*INTEGR|\bSOMMA\s+ESENTE|\bL\.?\s*207\b/ },
+  { lato: 'competenza', re: /\bRIMBORS|(?:^|[^A-Z])(?<!FONDO\s)(?<!GESTIONE\s)CREDITO\b/ },
+  { lato: 'competenza', re: /\bPERMESS|\bASSEMBLEA/ },
+  { lato: 'dato', re: /\bT\.?F\.?R\b.*(?:MATUR|FONDO|RIVALUT|UTILE|ACCANTON)|\b(?:QUOTA|FONDO|RIVALUT\w*|ACCANTON\w*)\s+(?:ANNO\s+|MESE\s+)?T\.?F\.?R\b/ },
+  { lato: 'competenza', re: /\b(?:LIQUIDAZ\w*|ANTICIP\w*|ACCONT\w*)\s+(?:DEL\s+|SUL\s+)?T\.?F\.?R\b|\bT\.?F\.?R\b.*(?:LIQUIDAT|EROGAT|PAGAT)/ },
+  { lato: 'trattenuta', certo: false, re: /\bCONGUAGL|\b730\b/ },
+  { lato: 'trattenuta', re: /\bCONTRIBUT|\bCONTR\.|\bCTR\.?\b|\bINPS\b|\bIVS\b|\bF\.?A\.?P\b|\bFIS\b|\bCIGS\b|\bIRPEF\b|\bADDIZ|\bADD\.|\bIMP(?:OSTA|\.)\s*SOST|\bINPDAP\b|\bCPDEL\b|\bCTPS\b/ },
+  { lato: 'trattenuta', re: /\bFONDO\s+(?:PENS|EST\b|FAST\b|CREDITO|ESPERO|PERSEO|SANIT|INTEGR)|\bFON\.?TE\b|\bCOMETA\b|\bFONCHIM\b|\bMETASALUTE\b|\bENTE\s+BIL|\bEBT|\bPREVINDAI\b|\bFASDAC\b|\bCAS\.?SA\.?\s*COLF|\bSINDACAL|\bPREVEDI\b|\bSANEDIL\b|\bEBITEMP\b|\bOPERA\s+(?:DI\s+)?PREVID|\bASSISTENZA\s+CONTRATT|^CASSA\s+EDILE/ },
+  { lato: 'competenza', re: /\bVACANZA\s+CONTRATT|\bI\.?V\.?C\b/ },
+  { lato: 'trattenuta', certo: false, re: /\bACCONT|\bANTICIP|\bASSENZ/ },
+  { lato: 'competenza', certo: false, re: /\bMENSA\b|\bT\.?F\.?R\b|\bRATEO\b|\bACCANTON/ },
+  { lato: 'competenza', re: /\bSTIPEND|\bRETRIBUZ|\bPAGA\b|\bSALARI|\bCOMPENS|\bINDENN|\bIND\.|\bSTRAORD|\bSUPPLEMENTAR|\bFESTIV|\bNOTTURN|\bDOMENICAL|\bSTR\.|\bMAGG(?:IORAZ|\.|\b)|\bBANCA\s+ORE|\bFLESSIBIL|\bCIG[OD]?\b|\bDONAZION|\bORE\s+ECCED|\bE\.?D\.?R\b|\bE\.?V\.?R\b|\bR\.?I\.?A\b|\bI\.?I\.?S\b|\bNON\s+CONCORRENZA|\bRIMB\.|\bFERIE\b|\bR\.?O\.?L\b|\bEX\s*FEST|\bARRETRAT|\bPREMI|\bTRASFERT|\bDIARIA|\bTREDICES|\bQUATTORDIC|\b1[34]\s*\.?(?:MA|A)\b|\bMENSILIT|\bGRATIFIC|\bUNA\s*TANTUM|\bPROVVIG|\bINCENTIV|\bBUONI\s+PASTO|\bTICKET|\bWELFARE|\bPREAVVIS|\bVITTO\b|\bGIORNAT|\bLAVORO\b|\bREPERIBIL|\bDIFFERENZ|\bELEMENTO\b|\bSCATT[IO]\b|\bSUPERMINIM|\bCONTINGENZ|\bASSEGN[IO]\b|\bM\.?B\.?O\b|\bAD\s+PERSONAM/ },
+];
+const ELEMENTO_FISSO_RE = /^(?:PAGA\s+BASE|MINIMO|CONTINGENZA|SUPERMINIMO|SUP\.?\s*ASS|SCATTI|E\.?D\.?R\b|TERZO\s+ELEM)/;
+
+function latoEconomico(description) {
+  const text = plain(description);
+  const rule = LATO_REGOLE.find(item => item.re.test(text));
+  return rule ? { lato: rule.lato, certo: rule.certo !== false } : { lato: null, certo: false };
+}
+
+/* Assegna l'importo al lato giusto. Torna false se la riga non è denaro. */
+function assegnaLato(voice, amount, side) {
+  if (side.lato === 'dato') {
+    voice.base = amount;
+    voice.rifQta = null;
+    return true;
+  }
+  if (side.lato === 'azienda') voice.costoAzienda = Math.abs(amount);
+  else if (side.lato === 'trattenuta') voice.trattenuta = Math.abs(amount);
+  else voice.competenza = amount;
+  if (!side.certo) voice.meta = Object.assign({}, voice.meta, { latoIncerto: true, confidence: Math.min(.55, voice.meta && voice.meta.confidence || .55) });
+  return true;
+}
+
+/* I totali stampati fanno da arbitro: se una sola combinazione di lati li fa
+   tornare, la riga ambigua è risolta; altrimenti resta "da verificare". */
+function risolviLatiIncerti(rec, warnings = []) {
+  const total = rec.totali || {};
+  const sum = key => rec.voci.reduce((result, voice) => result + Number(voice[key] || 0), 0);
+  const near = (a, b) => b != null && Math.abs(a - b) <= .05;
+
+  // Gli elementi fissi (paga base, superminimo…) a volte sono le righe del mese,
+  // a volte solo la composizione della paga: nel secondo caso raddoppierebbero.
+  const fixed = rec.voci.filter(voice => voice.meta && voice.meta.elementoFisso);
+  if (fixed.length) {
+    const fixedSum = fixed.reduce((result, voice) => result + Number(voice.competenza || 0), 0);
+    if (near(sum('competenza') - fixedSum, total.competenze)) rec.voci = rec.voci.filter(voice => !fixed.includes(voice));
+  }
+
+  const uncertain = rec.voci.filter(voice => voice.meta && voice.meta.latoIncerto && (voice.competenza ?? voice.trattenuta) != null);
+  const amounts = uncertain.map(voice => Math.abs(voice.competenza ?? voice.trattenuta));
+  // 0 = a favore, 1 = trattenuta, 2 = non è denaro (solo per le righe di cui non riconosciamo il nome).
+  const options = uncertain.map(voice => voice.meta.sconosciuta ? 3 : 2);
+  const combinations = options.reduce((result, count) => result * count, 1);
+  let solutions = [], bestRank = 0;
+  if (uncertain.length && combinations <= 6561 && total.competenze != null && total.trattenute != null) {
+    const baseCredits = sum('competenza') - uncertain.reduce((result, voice) => result + Number(voice.competenza || 0), 0);
+    const baseDeductions = sum('trattenuta') - uncertain.reduce((result, voice) => result + Number(voice.trattenuta || 0), 0);
+    for (let code = 0; code < combinations; code++) {
+      let rest = code, credits = baseCredits, deductions = baseDeductions;
+      const choice = options.map(count => { const value = rest % count; rest = Math.floor(rest / count); return value; });
+      choice.forEach((value, index) => { if (value === 0) credits += amounts[index]; else if (value === 1) deductions += amounts[index]; });
+      // Meglio se tornano entrambi i totali; altrimenti basta un lato, purché l'altro
+      // non superi il suo: spesso manca qualche trattenuta ma le competenze ci sono tutte.
+      const creditsMatch = near(credits, total.competenze), deductionsMatch = near(deductions, total.trattenute);
+      const rank = creditsMatch && deductionsMatch ? 3
+        : creditsMatch && deductions <= total.trattenute + .05 ? 2
+          : deductionsMatch && credits <= total.competenze + .05 ? 1 : 0;
+      if (!rank || rank < bestRank) continue;
+      if (rank > bestRank) { solutions = []; bestRank = rank; }
+      solutions.push(choice);
+    }
+  }
+  const unread = [];
+  uncertain.forEach((voice, index) => {
+    const value = solutions.length === 1 ? solutions[0][index] : null;
+    if (value === 0 || value === 1) {
+      voice.trattenuta = value === 1 ? amounts[index] : null;
+      voice.competenza = value === 0 ? amounts[index] : null;
+      delete voice.meta.latoIncerto;
+      voice.meta.latoDa = 'totali';
+      voice.meta.confidence = Math.max(.75, voice.meta.confidence || 0);
+    } else if (voice.meta.sconosciuta) {
+      rec.voci = rec.voci.filter(item => item !== voice);
+      if (value == null) unread.push(`“${voice.descrizione} ${fmtEur(amounts[index])}”`);
+    }
+    delete voice.meta.sconosciuta;
+  });
+  if (unread.length && !near(sum('competenza'), total.competenze)) {
+    warnings.push(`Non ho capito ${unread.length === 1 ? 'questa riga' : 'queste righe'}: ${unread.slice(0, 4).join(', ')}${unread.length > 4 ? ` e altre ${unread.length - 4}` : ''}. Se sono soldi dati o tolti, aggiungile alle voci.`);
+  }
+}
+
+/*
  * Recupera righe economiche anche quando il cedolino non espone una vera tabella
  * codice/descrizione/base/quantità. È il caso tipico di NoiPA, lavoro domestico,
  * alcuni cedolini edili e prospetti semplificati prodotti dai piccoli studi.
  */
 function extractLabeledFinancialLines(rec, allLines) {
-  const economicLabel = /\b(?:STIPENDIO|RETRIBUZIONE|PAGA|COMPENSO|INDENNIT[AÀ]|STRAORDINAR|FESTIV|NOTTURN|FERIE|PERMESS|MALATT|MATERNIT|CONGED|INFORTUN|ARRETRAT|PREMIO|RIMBORS|TRASFERT|TRATTAMENTO\s+INTEGRATIVO|CONTRIBUT|INPS|IVS|IRPEF|ADDIZIONAL|SINDACAL|CESSION|PIGNOR|PRESTITO|TFR)\b/i;
-  const excluded = /\b(?:TOTALE|NETTO|IMPONIBILE|DETRAZION|ALIQUOTA|RESIDUO|MATURAT|GODUT|SALDO|PROGRESSIV|ELEMENTI\s+RETRIBUTIVI|RETRIBUZIONE\s+UTILE)\b/i;
-  const deduction = /\b(?:TRATTENUT|RITENUT|CONTRIBUT|INPS|IVS|IRPEF|ADDIZIONAL|SINDACAL|CESSION|PIGNOR|PRESTITO|RECUPERO)\b/i;
+  // Se sulla pagina c'è già una tabella voci, i riquadri riassuntivi ripetono gli
+  // stessi importi: si accettano solo le etichette inequivocabili di sempre.
+  const hasTable = rec.voci.some(voice => voice.meta && voice.meta.source === 'coordinate');
+  const strictLabel = /\b(?:STIPENDIO|RETRIBUZIONE|PAGA|COMPENSO|INDENNITA|FERIE|PREMIO|TRATTAMENTO\s+INTEGRATIVO|INPS|IVS|IRPEF|PRESTITO|TFR)\b/;
+  const excluded = hasTable
+    ? /\b(?:TOTALE|NETTO|IMPONIBILE|ALIQUOTA|RESIDUO|SALDO|ELEMENTI\s+RETRIBUTIVI|RETRIBUZIONE\s+UTILE)\b/
+    : /\bTOT(?:ALE|\.)|\bNETTO\b|\bRETRIBUZIONE\s+NETTA|\bRIEPILOG|\bANNU[AOI]\b|\bELEMENTI\s+(?:DELLA\s+)?RETRIB|\bCODICE\b|\bMATRICOLA\b|\bIBAN\b/;
   for (const lines of allLines) {
     const attendance = attendanceTableForLines(lines);
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
       const line = lines[lineIndex];
       if (attendance && lineIndex >= attendance.start && lineIndex < attendance.end) continue;
-      const text = normalizzaTesto(line.text);
-      if (!economicLabel.test(text) || excluded.test(text)) continue;
-      const values = numericCells(line).map(cell => ({ x: cellCenter(cell), value: itNum(cell.str) }))
+      const text = plain(line.text);
+      if (excluded.test(text) || (hasTable && !strictLabel.test(text))) continue;
+      // "730" accanto a rimborso, credito o debito è il nome del modello, non un importo.
+      const is730 = cell => /^730$/.test(normalizzaTesto(cell.str)) && /RIMBORS|CREDIT|DEBIT|IRPEF|MOD|ASSIST|CONGUAGL|TRATTEN/.test(text);
+      const values = numericCells(line).filter(cell => !is730(cell))
+        .map(cell => ({ x: cellCenter(cell), value: itNum(cell.str), raw: normalizzaTesto(cell.str) }))
         .filter(item => item.value != null);
       if (!values.length) continue;
+      // Senza tabella un importo si riconosce dai centesimi: anni, codici e livelli non li hanno.
+      if (!hasTable && !/[.,]\d{2}\)?\s*€?$/.test(values[values.length - 1].raw)) continue;
       const firstNumberX = Math.min(...values.map(item => item.x));
       let description = normalizzaTesto(line.cells
-        .filter(cell => itNum(cell.str) == null && cellCenter(cell) < firstNumberX && !UNIT_RE.test(normalizzaTesto(cell.str)))
+        .filter(cell => (itNum(cell.str) == null || is730(cell)) && cellCenter(cell) < firstNumberX && !UNIT_RE.test(normalizzaTesto(cell.str)))
         .map(cell => cell.str).join(' '));
-      description = description.replace(/^\s*[A-Z0-9./_-]{1,12}\s+(?=[A-Za-zÀ-ù])/, '').trim();
-      if (!description || !economicLabel.test(description)) continue;
-      if (/^(?:FERIE|PERMESSI|R\.?O\.?L\.?|EX\s*FEST)\s*\(?(?:ORE|GG|GIORNI)?\)?$/i.test(description)) continue;
+      description = description.replace(/^\s*(?=\S*\d)[A-Z0-9./_-]{1,12}\s+(?=[A-Za-zÀ-ù])/, '').trim();
+      if (!description) continue;
+      // Accanto a una tabella la prima parola da sola non basta: "RETRIBUZIONE MENSILE"
+      // o "RETRIBUZIONE NETTA" sono riquadri, non righe del mese.
+      if (hasTable && !strictLabel.test(plain(description).replace(/^[A-Z0-9./_-]{1,12}\s+/, ''))) continue;
+      if (/^(?:FERIE|PERMESSI|R\.?O\.?L\.?|EX\s*FEST\w*\.?)\s*\(?(?:ORE|GG|GIORNI)?\)?$/i.test(plain(description))) continue;
+      const side = latoEconomico(description);
+      if (!side.lato && (hasTable || !/[A-Za-zÀ-ù]{3}/.test(description))) continue;
+      // I dati di calcolo utili ai controlli fiscali restano dati; gli altri si ignorano.
+      if (side.lato === 'dato' && !/IMPONIBILE\s+(?:IRPEF|FISCALE)|\bLORD|DETRAZION/.test(plain(description))) continue;
+      if (side.lato === 'dato' && hasTable) continue;
       const amount = values[values.length - 1].value;
       if (Math.abs(amount) > 1000000) continue;
       const voice = { codice: '', descrizione: description, base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null };
@@ -1222,7 +1354,7 @@ function extractLabeledFinancialLines(rec, allLines) {
         const inputs = values.slice(0, -1).map(item => item.value);
         const percent = inputs.find(value => value > 0 && value <= 100);
         const monetaryBase = inputs.find(value => Math.abs(value) > 100);
-        if (deduction.test(description) && percent != null && monetaryBase != null && percent !== monetaryBase) {
+        if (side.lato === 'trattenuta' && percent != null && monetaryBase != null && percent !== monetaryBase) {
           voice.base = monetaryBase; voice.rifQta = percent; voice.rifUnita = '%';
         } else {
           voice.base = values[0].value;
@@ -1231,9 +1363,10 @@ function extractLabeledFinancialLines(rec, allLines) {
       } else if (values.length === 2 && Math.abs(values[0].value) < 400) {
         voice.rifQta = values[0].value;
       }
-      if (deduction.test(description)) voice.trattenuta = Math.abs(amount);
-      else voice.competenza = amount;
       voice.meta = { source: 'riga-etichettata', confidence: values.length >= 2 ? 0.7 : 0.62, visual: visualEvidence(line) };
+      if (!hasTable && ELEMENTO_FISSO_RE.test(plain(description))) voice.meta.elementoFisso = true;
+      assegnaLato(voice, amount, side);
+      if (!side.lato) voice.meta.sconosciuta = true;
       addSyntheticVoice(rec, voice);
     }
   }
@@ -1889,6 +2022,7 @@ function ripulisciRecord(rec) {
 function finalizzaRecord(rec, warnings, allLines = null) {
   resolveTotalCandidates(rec);
   inferMissingTotal(rec, warnings);
+  risolviLatiIncerti(rec, warnings);
   if (allLines) attachVisualEvidence(rec, allLines);
   ripulisciVoci(rec);
   annotateFields(rec);
@@ -1991,25 +2125,19 @@ function parseFreeText(text) {
     }
     description = description.replace(/^[^A-Za-zÀ-ù]{1,4}/, '').replace(/\s*(?:ORE?|GG\.?|GIORNI?|RATEI?|%)\s*$/i, '').trim();
     if (description.length < 3) continue;
-    const explicitCredit = /\b(?:A\s+CREDITO|CREDITO|RIMBORSO|RESTITUZIONE)\b/i.test(description);
-    const wageReplacement = /\b(?:INTEGRAZIONE\s+SALARIALE|ASSEGNO\s+(?:ORDINARIO|FIS)|INDENNIT[AÀ]\s+(?:DI\s+)?(?:MALATTIA|MATERNIT[AÀ]|PATERNIT[AÀ]|INFORTUNIO))\b/i.test(description);
-    const explicitDeduction = /\b(?:CONTRIBUTO|TRATTENUTA|RITENUTA)\b/i.test(description);
-    const isCredit = explicitCredit || (wageReplacement && !explicitDeduction);
-    const isDeduction = !isCredit && /IRPEF|CONTRIBUT|TRATTENUT|RITENUT|ADDIZIONALE|SINDAC|CESSION|PIGNOR|IVS|FIS\b|INPS/i.test(description);
+    const side = latoEconomico(description);
+    // "Ore lavorate 160,00" da sola è una quantità di tempo, non una somma di denaro.
+    if (numbers.length === 1 && /^(?:ORE|GIORNI|GG)\b/.test(plain(description))) continue;
+    if (side.lato === 'dato' && !/IMPONIBILE|\bLORD|DETRAZION/.test(plain(description))) continue;
+    const amountText = matches[matches.length - 1].trim();
+    if (side.lato && numbers.length === 1 && isReferenceYear(numbers[0]) && !/[.,]/.test(amountText)) continue;
     const voice = { codice: code, descrizione: description.slice(0, 100), base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null };
-    if (numbers.length === 1) {
-      if (isDeduction) voice.trattenuta = numbers[0];
-      else voice.competenza = numbers[0];
-    } else if (numbers.length === 2) {
-      voice.base = numbers[0];
-      if (isDeduction) voice.trattenuta = numbers[1];
-      else voice.competenza = numbers[1];
-    } else {
-      voice.base = numbers[0];
-      voice.rifQta = numbers[1];
-      if (isDeduction) voice.trattenuta = numbers[numbers.length - 1];
-      else voice.competenza = numbers[numbers.length - 1];
-    }
+    if (numbers.length >= 2) voice.base = numbers[0];
+    if (numbers.length >= 3) voice.rifQta = numbers[1];
+    voice.meta = { source: rec.meta.fonte === 'ocr' ? 'ocr-testo' : 'sezione-etichettata', confidence: rec.meta.fonte === 'ocr' ? 0.56 : 0.76 };
+    const amount = numbers[numbers.length - 1];
+    if (side.lato === 'trattenuta') { assegnaLato(voice, amount, side); voice.trattenuta = amount; }
+    else assegnaLato(voice, amount, side);
     addSyntheticVoice(rec, voice);
     if (rec.voci.length >= 80) break;
   }
