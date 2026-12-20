@@ -533,7 +533,7 @@ async function handleFile(file) {
   } catch (err) {
     console.error(err);
     importStatus('Errore: ' + err.message, 0);
-    toast('Non sono riuscito a leggere il file: prova con un PDF più nitido o una foto dritta e ben illuminata.');
+    toast(err.message === OCR_OFFLINE ? OCR_OFFLINE : 'Non sono riuscito a leggere il file: prova con un PDF più nitido o una foto dritta e ben illuminata.');
   }
 }
 function pageNeedsOcr(items) {
@@ -797,18 +797,36 @@ function prepareOcrCanvas(source) {
   return result;
 }
 
-/* ---------- OCR (tesseract.js inglobato, zero rete) ---------- */
+/* ---------- OCR (file della stessa origine, caricati solo per foto e scansioni) ---------- */
 const OCR = { worker: null, initing: null };
+const OCR_OFFLINE = 'Il lettore di foto non è ancora sul dispositivo. Collegati a internet e riprova: dopo la prima volta funziona anche offline.';
+async function ocrFile(path, type) {
+  let response = null;
+  try { response = await fetch(new URL(path, document.baseURI).href, { credentials: 'same-origin' }); } catch (e) { /* offline */ }
+  if (!response || !response.ok) throw new Error(OCR_OFFLINE);
+  return response[type]();
+}
+function loadLocalScript(path) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL(path, document.baseURI).href;
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); reject(new Error(OCR_OFFLINE)); };
+    document.head.appendChild(script);
+  });
+}
 async function getOcrWorker(status) {
   if (OCR.worker) return OCR.worker;
   if (!OCR.initing) OCR.initing = (async () => {
-    status && status('inizializzo il motore di lettura (prima volta: ~10s)…', 0);
-    const coreJS = b64ToText(TESS_CORE_B64);
-    const workerJS = b64ToText(TESS_WORKER_B64);
-    const shim = 'self.__ITA_B64="' + ITA_B64 + '";\n' +
-      '(function(){function u8(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}\n' +
-      'var of_=self.fetch?self.fetch.bind(self):null;\n' +
-      'self.fetch=function(url,opts){try{if(typeof url==="string"&&url.indexOf(".traineddata")!==-1){return Promise.resolve(new Response(u8(self.__ITA_B64),{status:200}));}}catch(e){}\n' +
+    status && status('preparo il lettore di foto…', 0);
+    const [, coreJS, workerJS, ita] = await Promise.all([
+      loadLocalScript('ocr/tesseract.min.js'), ocrFile('ocr/tesseract-core-simd-lstm.wasm.js', 'text'),
+      ocrFile('ocr/tesseract-worker.min.js', 'text'), ocrFile('ocr/ita.traineddata.gz', 'blob'),
+    ]);
+    // Il worker chiede il modello italiano a un indirizzo fittizio: gli diamo la copia locale.
+    const shim = 'self.__ITA_URL=' + JSON.stringify(URL.createObjectURL(ita)) + ';\n' +
+      '(function(){var of_=self.fetch?self.fetch.bind(self):null;\n' +
+      'self.fetch=function(url,opts){if(typeof url==="string"&&url.indexOf(".traineddata")!==-1&&of_)return of_(self.__ITA_URL);\n' +
       'if(of_)return of_(url,opts);return Promise.reject(new Error("offline"));};})();\n';
     const blob = new Blob([coreJS, '\n', shim, workerJS], { type: 'text/javascript' });
     const workerUrl = URL.createObjectURL(blob);
@@ -820,7 +838,7 @@ async function getOcrWorker(status) {
     await worker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300' });
     OCR.worker = worker;
     return worker;
-  })();
+  })().catch(error => { OCR.initing = null; throw error; }); // così si può riprovare
   return OCR.initing;
 }
 async function ocrData(canvas, status, pageSegMode = '3') {
@@ -2398,6 +2416,10 @@ async function installaApp() {
             });
           });
         }).catch(() => { /* senza sw.js accanto: nessun problema */ });
+        // Quando l'app è già pronta si scarica in sottofondo il lettore di foto, così
+        // funziona anche offline. Con il risparmio dati attivo si aspetta la prima foto.
+        const risparmioDati = navigator.connection && navigator.connection.saveData;
+        if (!risparmioDati) setTimeout(() => navigator.serviceWorker.ready.then(reg => reg.active && reg.active.postMessage('scarica-ocr')), 4000);
       }
     }
   } catch (e) { /* ambienti senza service worker */ }

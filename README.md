@@ -92,9 +92,11 @@ Edge.
 
 ### Offline e aggiornamenti
 
-La prima apertura richiede internet per scaricare i file dell'app. Dopo il caricamento,
-BustaChiara funziona anche offline. Quando torni online, gli aggiornamenti pubblicati
-vengono scaricati automaticamente. Le stesse istruzioni sono disponibili nel pulsante
+La prima apertura richiede internet per scaricare l'app (meno di 1 MB). Pochi secondi dopo
+arriva in sottofondo anche il lettore di foto, circa 3 MB: da quel momento BustaChiara
+funziona offline sia con i PDF sia con le foto. Se il telefono è in risparmio dati, il
+lettore di foto si scarica solo alla prima foto. Quando torni online, gli aggiornamenti
+pubblicati vengono scaricati automaticamente. Le stesse istruzioni sono disponibili nel pulsante
 **Installa** dentro l'app.
 
 ## Privacy: come funziona davvero
