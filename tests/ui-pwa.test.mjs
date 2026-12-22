@@ -57,6 +57,7 @@ assert.equal(S.nomeSemplice({ descrizione: 'Contributo IVS', trattenuta: 219 }),
 assert.equal(S.nomeSemplice({ descrizione: 'Ritenute IRPEF', trattenuta: 233 }), 'Tasse allo Stato (IRPEF)');
 assert.equal(S.nomeSemplice({ descrizione: 'Voce aziendale XYZ', nome: 'Voce aziendale XYZ', competenza: 10 }), 'Voce aziendale XYZ', 'le voci sconosciute tengono il nome originale');
 assert.equal(S.rimanenteVoce({ descrizione: 'Ferie godute', competenza: 93 }, { ratei: { ferie: { saldo: 11, unita: 'GG' } } }), 'Ti restano ancora 11 giorni di ferie');
+assert.equal(S.rimanenteVoce({ descrizione: 'Ferie godute', competenza: 93 }, { ratei: { ferie: { saldo: 50, unita: '' } } }), 'Ti restano ancora 50 di ferie', 'senza unità sul cedolino non si inventano giorni');
 assert.equal(S.rimanenteVoce({ descrizione: 'Permessi Rol goduti', competenza: 46 }, { ratei: { permessi: { saldo: 42, unita: 'ORE' } } }), 'Ti restano ancora 42 ore di permesso');
 summaryContext.Parser.calcoloVoce = () => ({ ok: true, amount: 1790.88 });
 const parts = S.calcoloVoceParti({ descrizione: 'Retribuzione', base: 11.19302, rifQta: 160, rifUnita: 'ORE', competenza: 1790.88 }, {});

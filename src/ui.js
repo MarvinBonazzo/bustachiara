@@ -51,29 +51,47 @@ function recordIdentityKey(record) { return [periodoKey(record.periodo), employe
 
 /* ---------- archivio locale ---------- */
 const STORE_KEY = 'bustachiara_v1';
+const STORE_RESCUE_KEY = 'bustachiara_v1_da_recuperare';
+/* Porta al formato attuale una busta salvata da una versione precedente o da un backup. */
+function aggiornaRecord(record) {
+  record.documento = record.documento || { tipo: 'ordinario' };
+  Parser.ripulisciRecord(record);
+  if (!record.ccnlId) {
+    const contract = Parser.trovaCcnl(record, CCNL_DB);
+    if (contract) record.ccnlId = contract.id;
+  }
+  return record;
+}
 const Store = {
   data: { records: [], customCcnl: [], voiceAliases: [], layoutProfiles: [] },
   load() {
+    let raw = null;
     try {
-      const d = JSON.parse(localStorage.getItem(STORE_KEY));
+      raw = localStorage.getItem(STORE_KEY);
+      const d = JSON.parse(raw);
+      if (raw && !(d && Array.isArray(d.records))) throw new Error('archivio in un formato sconosciuto');
       if (d && Array.isArray(d.records)) {
         this.data = Object.assign(this.data, d);
         delete this.data.prefs; // migrazione: la vecchia modalità semplificata non esiste più
         this.data.voiceAliases = Array.isArray(d.voiceAliases) ? d.voiceAliases : [];
         this.data.layoutProfiles = Array.isArray(d.layoutProfiles) ? d.layoutProfiles : [];
-        this.data.records = this.data.records.map(record => {
-          record.documento = record.documento || { tipo: 'ordinario' };
-          Parser.ripulisciRecord(record);
-          if (!record.ccnlId) {
-            const contract = Parser.trovaCcnl(record, CCNL_DB);
-            if (contract) record.ccnlId = contract.id;
-          }
-          return record;
-        });
+        this.data.records = this.data.records.map(aggiornaRecord);
       }
-    } catch (e) { /* dati corrotti: si riparte */ }
+    } catch (e) {
+      // Archivio illeggibile: si riparte da vuoto, ma l'originale viene messo da parte
+      // prima che il prossimo salvataggio lo sovrascriva. Si scarica da Backup.
+      console.warn('Archivio non leggibile:', e);
+      this.data = { records: [], customCcnl: [], voiceAliases: [], layoutProfiles: [] };
+      if (raw) try { localStorage.setItem(STORE_RESCUE_KEY, raw); } catch (error) { /* spazio esaurito */ }
+    }
   },
-  save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { toast('Salvataggio non riuscito: spazio esaurito? Esporta i dati.'); } },
+  save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); return true; } catch (e) {
+      toast('Non sono riuscito a salvare: la memoria del browser è piena o bloccata. Esporta un backup dal menu ⋯.');
+      return false;
+    }
+  },
+  rescued() { try { return localStorage.getItem(STORE_RESCUE_KEY); } catch (e) { return null; } },
 };
 function allCcnl() { return [...(Store.data.customCcnl || []).map(reviveCustom), ...CCNL_DB]; }
 function reviveCustom(c) { return Object.assign({}, c, { match: (c.matchSrc || []).map(s => { try { return new RegExp(s, 'i'); } catch (e) { return /$^/; } }) }); }
@@ -213,7 +231,10 @@ function closeInfo() {
   });
   if (focusBeforePopover && typeof focusBeforePopover.focus === 'function') focusBeforePopover.focus();
 }
-function iBtn(key) { return `<button class="ibtn" data-info="${esc(key)}" title="Cosa significa?" aria-label="Spiegazione di ${esc(key)}">i</button>`; }
+const nomeInfo = key => (GLOSSARIO[key] || {}).nome || key;
+function iBtn(key) { return `<button type="button" class="ibtn" data-info="${esc(key)}" title="Cosa significa?" aria-label="Spiegazione di ${esc(nomeInfo(key))}">i</button>`; }
+/* Dentro una sezione che si apre: un pulsante nel titolo non si raggiunge bene da tastiera. */
+function infoLink(key) { return `<button type="button" class="info-link" data-info="${esc(key)}">Cosa significa “${esc(nomeInfo(key))}”?</button>`; }
 let detailVoci = []; // voci del record mostrato in Dettaglio, per i popup
 function vociInfoHtml(v) {
   const s = spiegaVoce(v);
@@ -427,6 +448,7 @@ function renderImporta() {
   const last = recSorted().slice(-1)[0];
   $('#view-importa').innerHTML = `
   <div class="home">
+    <h1 class="sr-only">BustaChiara: la tua busta paga, spiegata</h1>
     <div id="dropzone" role="button" tabindex="0" aria-describedby="dropzone-help">
       <span class="dz-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
       <b>Carica la busta paga</b>
@@ -455,17 +477,28 @@ let importProgress = 0;
 function importStatus(msg, frac) {
   $('#import-status').style.display = 'block';
   $('#import-msg').textContent = msg;
+  $('#import-bar').hidden = frac === 0; // lettura ferma: resta solo il messaggio
   if (frac == null) return;
   // Zero ricomincia da capo (file nuovo o errore); per il resto si va solo avanti.
   importProgress = frac === 0 ? 0 : Math.max(importProgress, frac);
   $('#import-bar').value = importProgress;
 }
 
+/* Un motivo comprensibile e un consiglio utile, al posto del testo tecnico. */
+function spiegaErroreFile(err, file) {
+  if (err.message === OCR_OFFLINE) return OCR_OFFLINE;
+  if (!file.size) return 'Il file è vuoto: scaricalo di nuovo e riprova.';
+  if (/^image\//.test(file.type)) return 'Non riesco ad aprire questa immagine: prova con una foto JPG o PNG, dritta e ben illuminata.';
+  if (/Invalid PDF|FormatError|MissingPDF/i.test(`${err.name} ${err.message}`)) return 'Il PDF è danneggiato o incompleto: scaricalo di nuovo da dove l’hai ricevuto e riprova.';
+  return 'Non sono riuscito a leggere il file: prova con un PDF più nitido o una foto dritta e ben illuminata.';
+}
+
 async function handleFile(file) {
   importProgress = 0;
+  let annullato = false;
   try {
     if (file.size > 35 * 1024 * 1024) {
-      toast('Il file supera 35 MB: prova a ridurre la scansione o usare una foto più leggera.');
+      importStatus('Il file supera 35 MB: riduci la scansione o usa una foto più leggera.', 0);
       return;
     }
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
@@ -478,7 +511,7 @@ async function handleFile(file) {
           ? 'Password sbagliata. Riprova:'
           : 'Questo PDF è protetto da password.\nInseriscila per aprirlo (non viene salvata né inviata da nessuna parte):';
         const pw = prompt(msg);
-        if (pw === null) { importStatus('Apertura annullata: PDF protetto.', 0); task.destroy(); return; }
+        if (pw === null) { annullato = true; task.destroy(); return; }
         updatePassword(pw);
       };
       const pdf = await task.promise;
@@ -534,12 +567,12 @@ async function handleFile(file) {
       record.meta.fileName = file.name;
       proponiDopoImport(record, warnings, previewPages);
     } else {
-      toast('Formato non supportato: usa PDF o immagine.');
+      importStatus('Questo tipo di file non è supportato: scegli un PDF o una foto.', 0);
     }
   } catch (err) {
+    if (annullato) { importStatus('Questo PDF è protetto e serve la password. Quando ce l’hai, sceglilo di nuovo.', 0); return; }
     console.error(err);
-    importStatus('Errore: ' + err.message, 0);
-    toast(err.message === OCR_OFFLINE ? OCR_OFFLINE : 'Non sono riuscito a leggere il file: prova con un PDF più nitido o una foto dritta e ben illuminata.');
+    importStatus(spiegaErroreFile(err, file), 0);
   }
 }
 function pageNeedsOcr(items) {
@@ -1249,7 +1282,7 @@ function sourceViewerHtml() {
   if (!draft.previewPages || !draft.previewPages.length) return '';
   return `<aside class="document-viewer" aria-label="Documento originale">
     <div class="document-viewer-head"><div><b>Documento originale</b><p id="source-location">Premi ⌖ accanto a un campo o a una voce.</p></div><span class="privacy-local">Solo in memoria</span></div>
-    <div class="document-pages">${draft.previewPages.map((src, page) => `<div class="document-page" data-page="${page}">
+    <div class="document-pages" tabindex="0" role="group" aria-label="Pagine del documento, scorrevoli">${draft.previewPages.map((src, page) => `<div class="document-page" data-page="${page}">
       <div class="document-sheet"><img src="${src}" alt="Pagina ${page + 1} del documento"><span class="source-highlight" hidden></span></div>
       <span class="page-number">Pagina ${page + 1}</span>
     </div>`).join('')}</div>
@@ -1279,7 +1312,7 @@ function showSourceEvidence(evidence) {
   setTimeout(() => page.classList.remove('source-active'), 900);
   const pages = $('.document-pages', $('#view-verifica'));
   if (pages) pages.scrollTo({ top: Math.max(0, page.offsetTop - (pages.clientHeight - page.offsetHeight) / 2), behavior: 'smooth' });
-  if (matchMedia('(max-width: 640px)').matches) $('.document-viewer', $('#view-verifica')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (matchMedia('(max-width: 960px)').matches) $('.document-viewer', $('#view-verifica')).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderVerifica() {
@@ -1336,7 +1369,7 @@ function renderVerifica() {
           <tbody></tbody>
         </table></div>
         <div class="btnrow"><button class="ghost" id="btn-add-voce">+ Aggiungi voce</button></div>`, false)}
-      ${gruppo('', `Contratto ${iBtn('ccnl')}`, subDubbi(contractDubbi, r.ccnlId ? esc((ccnlById(r.ccnlId) || {}).nome || 'Riconosciuto') : 'Non riconosciuto'), `
+      ${gruppo('', 'Contratto', subDubbi(contractDubbi, r.ccnlId ? esc((ccnlById(r.ccnlId) || {}).nome || 'Riconosciuto') : 'Non riconosciuto'), `${infoLink('ccnl')}
         <div class="grid">
           <label class="field">Tipo di busta<select id="f-doc-type">${Object.entries(TIPO_CEDOLINO).map(([value, label]) => `<option value="${value}" ${tipoCedolino(r) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
           <label class="field">Contratto (CCNL)<select id="f-ccnl"><option value="">— non identificato —</option>${ccnlOpts}</select></label>
@@ -1347,7 +1380,7 @@ function renderVerifica() {
       ${FIELD_GROUPS.map(g => {
         const n = dubbi(g.fields);
         const filled = g.fields.filter(([k]) => getPath(r, k) != null && getPath(r, k) !== '').length;
-        return gruppo('', `${esc(g.titolo)} ${g.info ? iBtn(g.info) : ''}`, subDubbi(n, filled ? `${filled} ${filled === 1 ? 'dato letto' : 'dati letti'}` : 'Nessun dato letto'), `<div class="grid">${g.fields.map(fieldHTML).join('')}</div>`, n > 0);
+        return gruppo('', esc(g.titolo), subDubbi(n, filled ? `${filled} ${filled === 1 ? 'dato letto' : 'dati letti'}` : 'Nessun dato letto'), `${g.info ? infoLink(g.info) : ''}<div class="grid">${g.fields.map(fieldHTML).join('')}</div>`, n > 0);
       }).join('')}
     </div>
     <div class="verify-actions">
@@ -1356,7 +1389,9 @@ function renderVerifica() {
     </div>
   </div></div>`;
   renderVociEdit();
-  const verifyView = $('#view-verifica');
+  // Si ascolta il contenuto, che viene ricreato a ogni apertura, e non la schermata,
+  // che resta: così i gesti di una busta non si sommano a quelli della precedente.
+  const verifyView = $('#view-verifica > .verify-layout');
   verifyView.addEventListener('input', onVerificaInput);
   $('#f-ccnl').addEventListener('change', e => { draft.record.ccnlId = e.target.value || null; });
   $('#f-doc-type').addEventListener('change', e => { draft.record.documento.tipo = e.target.value || 'ordinario'; });
@@ -1394,15 +1429,24 @@ function renderVerifica() {
   verifyView.addEventListener('focusin', e => {
     const path = e.target && e.target.dataset && e.target.dataset.k;
     const evidence = path && draft.record.meta.fields[path];
-    if (!matchMedia('(max-width: 640px)').matches && evidence && evidence.visualTarget === 'value') showSourceEvidence(evidence);
+    if (!matchMedia('(max-width: 960px)').matches && evidence && evidence.visualTarget === 'value') showSourceEvidence(evidence);
   });
-  $('#btn-add-voce').addEventListener('click', () => { draft.record.voci.push({ codice: '', descrizione: '', base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null }); renderVociEdit(); });
+  $('#btn-add-voce').addEventListener('click', () => { draft.record.voci.push({ codice: '', descrizione: '', base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null }); renderVociEdit(); liveQuadratura(); const campi = $$('#voci-edit input.desc'); campi[campi.length - 1].focus(); });
   $('#btn-salva').addEventListener('click', salvaDraft);
   $('#btn-annulla').addEventListener('click', () => { draft = null; navigateTo(Store.data.records.length ? 'dettaglio' : 'importa'); });
   liveQuadratura();
 }
 function renderVociEdit() {
   const tb = $('#voci-edit tbody');
+  tb.onclick = e => {
+    const b = e.target.closest('.del-voce'); if (!b) return;
+    const i = +b.closest('tr').dataset.i;
+    const [tolta] = draft.record.voci.splice(i, 1);
+    renderVociEdit(); liveQuadratura();
+    const vicina = $$('.del-voce', tb)[Math.min(i, draft.record.voci.length - 1)] || $('#btn-add-voce');
+    if (vicina) vicina.focus({ preventScroll: true });
+    toast(tolta.descrizione ? `Riga “${tolta.descrizione}” eliminata.` : 'Riga eliminata.');
+  };
   tb.innerHTML = draft.record.voci.map((v, i) => `<tr data-i="${i}">
     <td data-label="Codice"><input class="code" data-vk="codice" aria-label="Codice voce" value="${esc(v.codice || '')}"></td>
     <td data-label="Descrizione"><div class="voice-description-stack"><div class="voice-description-edit"><input class="desc" data-vk="descrizione" aria-label="Descrizione voce" value="${esc(v.descrizione || '')}">${v.meta && v.meta.visual && draft.previewPages[v.meta.visual.page] ? `<button type="button" class="source-btn" data-source-voice="${i}" aria-label="Mostra la voce nel documento">⌖</button>` : ''}</div>${v.rifTesto ? `<div class="voice-reference">Riferimento: ${esc(v.rifTesto)}</div>` : ''}<div class="voice-check" data-voice-check="${i}" hidden></div></div></td>
@@ -1414,11 +1458,6 @@ function renderVociEdit() {
     <td class="num" data-label="Competenza"><input data-vk="competenza" aria-label="Competenza" value="${v.competenza == null ? '' : esc(fmtEur(v.competenza))}"></td>
     <td class="voice-actions" data-label="Azioni"><button class="danger del-voce" title="elimina riga" aria-label="Elimina voce">×</button></td>
   </tr>`).join('');
-  tb.addEventListener('click', e => {
-    const b = e.target.closest('.del-voce'); if (!b) return;
-    const i = +b.closest('tr').dataset.i;
-    draft.record.voci.splice(i, 1); renderVociEdit(); liveQuadratura();
-  }, { once: true });
 }
 function reconciliationCheckLabel(check, record) {
   const labels = {
@@ -1521,10 +1560,11 @@ function salvaRecord(r, options = {}) {
   r.meta.importedAt = new Date().toISOString();
   const i = Store.data.records.findIndex(x => x.id === r.id);
   if (i >= 0) Store.data.records[i] = r; else Store.data.records.push(r);
-  Store.save();
+  ultimoSalvataggioRiuscito = Store.save();
   return true;
 }
 
+let ultimoSalvataggioRiuscito = true;
 function completaSalvataggio(r) {
   draft = null;
   currentDetailId = r.id;
@@ -1532,7 +1572,7 @@ function completaSalvataggio(r) {
   renderRiassunto(r.id);
   renderDettaglio(r.id);
   showView('riassunto');
-  toast('Busta salvata nella cronologia (solo su questo dispositivo).');
+  if (ultimoSalvataggioRiuscito) toast('Busta salvata, solo su questo dispositivo.');
 }
 
 function salvaDraft() {
@@ -1657,14 +1697,15 @@ function calcoloHTML(parts) {
 function saldoRateo(record, key) {
   const r = record.ratei && record.ratei[key];
   if (!r || r.saldo == null) return null;
-  return { saldo: r.saldo, unita: isOre(r.unita) ? 'ore' : 'giorni' };
+  // Se il cedolino non scrive l'unità non la si indovina: 50 ore non sono 50 giorni.
+  return { saldo: r.saldo, unita: isOre(r.unita) ? 'ore' : isGiorni(r.unita) ? 'giorni' : '' };
 }
 function rimanenteVoce(v, record) {
   const nome = nomeSemplice(v);
   const key = nome === 'Ferie usate' ? 'ferie' : nome === 'Permessi usati' ? 'permessi' : null;
   const saldo = key && saldoRateo(record, key);
   if (!saldo) return '';
-  return `Ti restano ancora ${fmtQta(saldo.saldo)} ${saldo.unita} di ${key === 'ferie' ? 'ferie' : 'permesso'}`;
+  return `Ti restano ancora ${fmtQta(saldo.saldo)} ${saldo.unita ? `${saldo.unita} ` : ''}di ${key === 'ferie' ? 'ferie' : 'permesso'}`;
 }
 
 /* Ferie o permessi usati nel mese, letti dalle voci (ore o giorni). */
@@ -1822,7 +1863,7 @@ function meseInTreFrasi(r, findings) {
   if (findings.some(finding => finding.livello === 'alert')) frasi.push('Attenzione: c’è qualcosa che non torna, controlla in fondo a questa pagina.');
   else if (diff) {
     const causa = voceCheSpiegaIlCambio(r, diff.previous, diff.delta);
-    frasi.push(`Rispetto a ${esc(diff.label)} sono <b>${fmtEur(Math.abs(diff.delta))} € in ${diff.delta > 0 ? 'più' : 'meno'}</b>${causa ? `: la differenza maggiore è “${esc(causa.nome)}” (${causa.diff > 0 ? '+' : '−'} ${fmtEur(Math.abs(causa.diff))} €)` : ''}.`);
+    frasi.push(`Rispetto a ${esc(diff.label)} sono <b>${fmtEur(Math.abs(diff.delta))} € in ${diff.delta > 0 ? 'più' : 'meno'}</b>${causa ? `: la differenza maggiore è “${esc(causa.nome)}” (${causa.diff > 0 ? '+' : '−'}\u00a0${fmtEur(Math.abs(causa.diff))}\u00a0€)` : ''}.`);
   } else if (findings.some(finding => finding.livello === 'warn')) frasi.push('C’è qualcosa da controllare: lo trovi in fondo a questa pagina.');
   else frasi.push('I controlli automatici non hanno trovato problemi.');
   return frasi;
@@ -1857,7 +1898,7 @@ function renderRiassunto(id) {
   const ferie = saldoRateo(r, 'ferie'), permessi = saldoRateo(r, 'permessi');
   const tfr = tfrSemplice(r);
   const frasi = meseInTreFrasi(r, findings);
-  const tile = (title, saldo, usato) => saldo ? `<div class="tile"><span class="muted">${title}</span><b>${fmtQta(saldo.saldo)} ${saldo.unita}</b><span class="muted">ancora da usare</span>${usato ? `<span class="tile-note">Questo mese ne hai usate ${usato}</span>` : ''}</div>` : '';
+  const tile = (title, saldo, usato) => saldo ? `<div class="tile"><span class="muted">${title}</span><b>${fmtQta(saldo.saldo)} ${saldo.unita}</b><span class="muted">${saldo.unita ? 'ancora da usare' : 'ancora da usare. Il cedolino non dice se sono ore o giorni'}</span>${usato ? `<span class="tile-note">Questo mese ne hai usate ${usato}</span>` : ''}</div>` : '';
   el.innerHTML = `
     ${selettorePeriodo(r, 'riassunto')}
     <section class="hero">
@@ -2012,8 +2053,8 @@ function bindDettaglioCommon(el, r) {
 }
 function ccnlInfoCard(c, r) {
   const warn = (v) => v && v.verificato === false ? ' <span class="badge dato">da verificare</span>' : '';
-  return sez(`Il tuo contratto: ${esc(c.nome)} ${iBtn('ccnl')}`,
-  `<div class="kv">
+  return sez(`Il tuo contratto: ${esc(c.nome)}`,
+  `${infoLink('ccnl')}<div class="kv">
     <div><b>Firmatari</b>${esc(c.firmatari || '—')}</div>
     <div><b>Ferie ${iBtn('ferie')}</b>${c.ferie ? c.ferie.giorni + ' gg/anno' : '—'}${warn(c.ferie)}</div>
     <div><b>ROL/permessi ${iBtn('rol')}</b>${c.rol && c.rol.ore ? c.rol.ore + ' h/anno a regime' : '—'}${warn(c.rol)}</div>
@@ -2201,14 +2242,16 @@ function renderImpostazioni() {
       <button class="danger" id="btn-wipe">Cancella tutti i dati</button>
     </div>
     <p class="muted small">L’export contiene le buste in chiaro: trattalo come un documento riservato.</p>
+    ${Store.rescued() ? `<div class="btnrow"><button class="ghost" id="btn-rescue">Scarica l’archivio danneggiato</button></div>
+    <p class="muted small">Un vecchio archivio non si apriva più: ne ho tenuto una copia, così i dati non vanno persi.</p>` : ''}
   </div>
-  <div class="card"><h2>Aiuta il parser senza inviare il PDF</h2>
-    <p>Le correzioni vengono ricordate solo su questo dispositivo. Il pacchetto per contribuire rimuove identità e file, cancella gli estratti testuali e trasforma gli importi mantenendo le relazioni matematiche.</p>
-    <div class="btnrow"><button class="ghost" id="btn-export-fixtures">Controlla ed esporta fixture</button></div>
-    <p class="muted small">Correzioni apprese: <b>${(Store.data.voiceAliases || []).length}</b> · profili locali di formato: <b>${(Store.data.layoutProfiles || []).length}</b>. I profili non contengono PDF, nomi, importi o testo del cedolino.</p>
+  <div class="card"><h2>Aiuta a leggere meglio le buste, senza inviare la tua</h2>
+    <p>Le tue correzioni restano su questo dispositivo. Se vuoi contribuire al progetto puoi creare un file anonimo: senza nomi, azienda e testo del cedolino, e con importi cambiati che però continuano a tornare tra loro.</p>
+    <div class="btnrow"><button class="ghost" id="btn-export-fixtures">Prepara il file anonimo</button></div>
+    <p class="muted small">Correzioni apprese: <b>${(Store.data.voiceAliases || []).length}</b> · formati di busta riconosciuti: <b>${(Store.data.layoutProfiles || []).length}</b>. Non contengono PDF, nomi, importi o testo del cedolino.</p>
   </div>
-  <div class="card"><h2>Editor CCNL personalizzato</h2>
-    <p class="muted small">Copia i valori dal testo del tuo CCNL (archivio CNEL o sindacati) e avrai i controlli su misura.</p>
+  <div class="card"><h2>Aggiungi il tuo contratto (CCNL)</h2>
+    <p class="muted small">Serve solo se il tuo contratto non è tra quelli riconosciuti. Copia i valori dal testo ufficiale (archivio CNEL o sindacati) e avrai i controlli su misura.</p>
     <div class="grid">
       <label class="field">Nome contratto<input id="cc-nome" placeholder="es. CCNL Panificazione"></label>
       <label class="field">Codici CNEL (virgola)<input id="cc-cnel" placeholder="es. H123"></label>
@@ -2232,6 +2275,8 @@ function renderImpostazioni() {
   $('#btn-export').addEventListener('click', () => {
     downloadJson('bustachiara-backup-' + new Date().toISOString().slice(0, 10) + '.json', Store.data);
   });
+  const rescue = $('#btn-rescue');
+  if (rescue) rescue.addEventListener('click', () => downloadFile('bustachiara-archivio-danneggiato.txt', Store.rescued(), 'text/plain'));
   $('#btn-export-fixtures').addEventListener('click', () => {
     if (!Store.data.records.length && !(Store.data.voiceAliases || []).length && !(Store.data.layoutProfiles || []).length) { toast('Non ci sono ancora correzioni o buste da esportare.'); return; }
     openContributionPreview();
@@ -2244,7 +2289,7 @@ function renderImpostazioni() {
       if (!d || !Array.isArray(d.records)) throw new Error('formato non valido');
       const ids = new Set(Store.data.records.map(r => r.id));
       let n = 0;
-      for (const r of d.records) if (!ids.has(r.id)) { Store.data.records.push(r); n++; }
+      for (const r of d.records) if (r && r.id && !ids.has(r.id)) { Store.data.records.push(aggiornaRecord(r)); ids.add(r.id); n++; }
       Store.data.customCcnl = [...(Store.data.customCcnl || []), ...((d.customCcnl || []).filter(c => !(Store.data.customCcnl || []).some(x => x.id === c.id)))];
       for (const alias of d.voiceAliases || []) {
         if (!(Store.data.voiceAliases || []).some(existing => existing.software === alias.software && existing.key === alias.key)) Store.data.voiceAliases.push(alias);
@@ -2254,13 +2299,19 @@ function renderImpostazioni() {
         if (!current) Store.data.layoutProfiles.push(profile);
         else if ((profile.samples || 0) > (current.samples || 0)) Store.data.layoutProfiles[Store.data.layoutProfiles.indexOf(current)] = profile;
       }
-      Store.save(); renderImporta(); renderImpostazioni();
-      toast(`Import completato: ${n} buste aggiunte.`);
-    } catch (err) { toast('Backup non valido: ' + err.message); }
+      const salvato = Store.save();
+      renderImporta(); renderImpostazioni();
+      if (salvato) toast(n ? `Backup importato: ${n} ${n === 1 ? 'busta aggiunta' : 'buste aggiunte'}.` : 'Backup letto: le buste erano già tutte qui.');
+    } catch (err) {
+      console.warn('Backup non importato:', err);
+      toast('Questo file non è un backup di BustaChiara. Cerca un file che inizia con “bustachiara-backup”.');
+      e.target.value = '';
+    }
   });
   $('#btn-wipe').addEventListener('click', () => {
     if (!confirm('Cancellare TUTTE le buste e i CCNL personalizzati da questo dispositivo? (irreversibile senza backup)')) return;
     Store.data = { records: [], customCcnl: [], voiceAliases: [], layoutProfiles: [] }; Store.save();
+    try { localStorage.removeItem(STORE_RESCUE_KEY); } catch (e) { /* niente da togliere */ }
     renderImporta(); renderImpostazioni(); toast('Dati cancellati.');
   });
   $('#btn-cc-save').addEventListener('click', () => {
@@ -2289,8 +2340,9 @@ function renderImpostazioni() {
   }));
 }
 
-function downloadJson(name, value) {
-  const blob = new Blob([JSON.stringify(value, null, 1)], { type: 'application/json' });
+function downloadJson(name, value) { downloadFile(name, JSON.stringify(value, null, 1), 'application/json'); }
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -2375,16 +2427,16 @@ function openContributionPreview() {
   const report = result.report;
   openInfo('Controllo privacy del contributo', `
     <div class="privacy-checklist">
-      <p><b>${report.fixtures}</b> fixture · <b>${report.voices}</b> voci · <b>${report.aliases}</b> correzioni locali</p>
+      <p><b>${report.fixtures}</b> ${report.fixtures === 1 ? 'busta' : 'buste'} · <b>${report.voices}</b> voci · <b>${report.aliases}</b> correzioni locali</p>
       <p>✓ Nomi, codice fiscale, azienda, identificativi e nome file rimossi.</p>
       <p>✓ Estratti testuali della pagina eliminati; restano soltanto coordinate anonime.</p>
       <p>✓ Importi trasformati con un fattore casuale mantenendo la quadratura.</p>
-      <p>${report.customDescriptions ? `⚠ Restano ${report.customDescriptions} causali proprietarie: leggile nel JSON prima di pubblicarlo.` : '✓ Nessuna causale proprietaria evidente.'}</p>
+      <p>${report.customDescriptions ? `⚠ Restano ${report.customDescriptions} descrizioni scritte dalla tua azienda: rileggile nel file prima di pubblicarlo.` : '✓ Nessuna descrizione aziendale evidente.'}</p>
     </div>
     <div class="btnrow"><button class="primary" id="confirm-fixture-export">Crea il file da controllare</button><button class="ghost" id="cancel-fixture-export">Annulla</button></div>`);
   $('#confirm-fixture-export').addEventListener('click', () => {
     downloadJson('bustachiara-fixtures-anonime-' + new Date().toISOString().slice(0, 10) + '.json', result.contribution);
-    closeInfo(); toast('Fixture creata: aprila e rileggila prima di condividerla.');
+    closeInfo(); toast('File creato: aprilo e rileggilo prima di condividerlo.');
   });
   $('#cancel-fixture-export').addEventListener('click', closeInfo);
 }
@@ -2488,7 +2540,7 @@ async function installaApp() {
 
   // popover: apertura da qualsiasi "i" e chiusura
   document.body.addEventListener('click', (e) => {
-    const b = e.target.closest('.ibtn'); if (!b) return;
+    const b = e.target.closest('.ibtn, .info-link'); if (!b) return;
     e.stopPropagation();
     if (b.dataset.vocei != null) {
       const v = detailVoci[+b.dataset.vocei];

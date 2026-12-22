@@ -36,6 +36,32 @@ assert.equal(Parser.itNum('(45,20)'), -45.2);
 assert.equal(Parser.itNum('10.12343'), 10.12343);
 assert.equal(Parser.itNum('1.234'), 1234);
 
+/* Layout inventato: tabella ferie senza titolo sotto le voci, quantità e unità in un
+   solo pezzo di testo, nome del contratto seguito da altri campi. */
+{
+  const { record } = Parser.parsePdfPages([page([
+    [805, [[15, 'CEDOLINO PAGA - Periodo di retribuzione: GIUGNO 2026']]],
+    [774, [[15, 'CCNL: Commercio Terziario'], [114, 'Livello: 4']]],
+    [752, [[17, 'COD DESCRIZIONE'], [271, 'BASE', 33], [314, 'RIFERIMENTO', 83], [406, 'TRATTENUTE', 79], [496, 'COMPETENZE', 80]]],
+    [733, [[17, '0001 RETRIBUZIONE ORDINARIA'], [254, '10,00000', 50], [330, '160,00 ORE', 67], [530, '1.600,00', 46]]],
+    [714, [[17, '0500 CONTRIBUTO IVS INPS'], [254, '1.600,00', 50], [350, '9,19 %', 47], [445, '147,04', 40]]],
+    [650, [[17, 'TOTALE COMPETENZE'], [530, '1.600,00', 46]]],
+    [631, [[17, 'TOTALE TRATTENUTE'], [530, '147,04', 46]]],
+    [612, [[17, 'NETTO IN BUSTA'], [530, '1.452,96', 46]]],
+    [580, [[120, 'RESIDUO AP', 60], [250, 'MATURATO', 55], [380, 'GODUTO', 45], [500, 'SALDO', 38]]],
+    [561, [[17, 'FERIE'], [120, '10,00', 28], [250, '80,00', 28], [380, '40,00', 28], [500, '50,00', 28]]],
+    [542, [[17, 'PERMESSI'], [120, '5,00', 24], [250, '30,00', 28], [380, '12,00', 28], [500, '23,00', 28]]],
+  ])]);
+  assert.deepEqual([...record.voci.map(v => v.descrizione)], ['RETRIBUZIONE ORDINARIA', 'CONTRIBUTO IVS INPS'], 'ferie e permessi non sono voci in euro');
+  approx(record.ratei.ferie.saldo, 50);
+  approx(record.ratei.permessi.goduto, 12);
+  approx(record.voci[0].rifQta, 160);
+  assert.equal(record.voci[0].rifUnita, 'ORE');
+  assert.equal(record.voci[1].rifUnita, '%');
+  assert.ok(Parser.calcoloVoce(record.voci[0]).ok && Parser.calcoloVoce(record.voci[1]).ok);
+  assert.equal(record.ccnl.descrizione, 'Commercio Terziario');
+}
+
 const fisExtended = Parser.parseFreeText(`
 CEDOLINO PAGA 10/2026
 Retribuzione ordinaria 1.500,00
