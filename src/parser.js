@@ -636,6 +636,8 @@ function extractIdentity(rec, allLines, fullText) {
   const ccnlDescription = normalizzaTesto(fullText).match(/\b(?:CCNL|CONTRATTO\s+APPLICATO)\s*[:.-]?\s*([A-Za-zÀ-ù][^\n]{4,80})/i);
   if (ccnlDescription) {
     let value = ccnlDescription[1].replace(/\b[A-Z]\d{2,3}[A-Z0-9]?\b/g, '').replace(/\s{2,}/g, ' ').trim();
+    // Il nome del contratto finisce dove comincia il campo seguente o la tabella delle voci.
+    value = value.split(/\s+(?=(?:LIVELLO|QUALIFICA|MATRICOLA|MANSIONE)\b|(?:COD\.?|CODICE|VOCE)\s+DESCRIZIONE\b)/i)[0].trim();
     if (value && !/^APPLICATO$/i.test(value)) rec.ccnl.descrizione = value;
   }
 }
@@ -937,6 +939,13 @@ function parseTableRow(line, heads) {
       setDomesticColumnMeta(voce, zone, text, number);
       continue;
     }
+    const conUnita = number == null && zone === 'rif' && voce.rifQta == null
+      && text.match(/^([\d.,]+)\s*(ORE?|H|GG\.?|GIORNI?|%)$/i); // "160,00 ORE" in un solo pezzo di testo
+    if (conUnita && itNum(conUnita[1]) != null) {
+      voce.rifQta = itNum(conUnita[1]);
+      voce.rifUnita = conUnita[2].replace('.', '').toUpperCase();
+      continue;
+    }
     if (number == null) {
       if (center < leftLimit && !split.mergedDescription.includes(text)) description.push(text);
       else referenceText.push(text);
@@ -1043,8 +1052,12 @@ function extractVoices(rec, allLines, warnings) {
       let lastVoice = null;
       let lastVoiceY = null;
       let pendingDescriptions = [];
+      let dentroRatei = false;
       for (let i = headerIndex + 1; i < sectionEnd; i++) {
         const text = normalizzaTesto(lines[i].text);
+        // Sotto le voci può esserci la tabella di ferie e permessi: ore o giorni, non euro.
+        if (isRateiHeader(lines[i])) { dentroRatei = true; continue; }
+        if (dentroRatei && RATEI_ROW_RE.test(text)) continue;
         if (i > headerIndex + 2 && stopRe.test(text)) break;
         if (/^X\s*=|L['’]EVENTO\s+CONTINUA|CAUSALE\s+PRESENZE/i.test(text)) break;
         if (numericCells(lines[i]).length >= 10 && /TOTALE/i.test(text)) break;
@@ -1617,6 +1630,12 @@ function extractProgressivesAndTfr(rec, allLines) {
   }
 }
 
+const RATEI_ROW_RE = /^(?:FERIE|PERMESSI|ROL|R\.O\.L\.|EX\s*FEST)/i;
+function isRateiHeader(line) {
+  if (numericCells(line).length || !/MATURAT/i.test(line.text) || !/GODUT|FRUIT/i.test(line.text)) return false;
+  return Object.keys(headerMapForRatei(line)).length >= 3;
+}
+
 function headerMapForRatei(line) {
   const map = {};
   const definitions = [
@@ -1640,6 +1659,8 @@ function headerMapForRatei(line) {
 function extractAccruals(rec, allLines) {
   for (const lines of allLines) {
     let section = findLine(lines, /FERIE\s+E\s+PERMESSI|\bRATEI\b/i);
+    // Molti cedolini non hanno un titolo: basta la riga Residuo / Maturato / Goduto / Saldo.
+    if (section < 0) section = lines.findIndex(isRateiHeader);
     if (section < 0) continue;
     let headers = {};
     for (let i = section; i < Math.min(lines.length, section + 5); i++) {
