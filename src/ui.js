@@ -51,29 +51,47 @@ function recordIdentityKey(record) { return [periodoKey(record.periodo), employe
 
 /* ---------- archivio locale ---------- */
 const STORE_KEY = 'bustachiara_v1';
+const STORE_RESCUE_KEY = 'bustachiara_v1_da_recuperare';
+/* Porta al formato attuale una busta salvata da una versione precedente o da un backup. */
+function aggiornaRecord(record) {
+  record.documento = record.documento || { tipo: 'ordinario' };
+  Parser.ripulisciRecord(record);
+  if (!record.ccnlId) {
+    const contract = Parser.trovaCcnl(record, CCNL_DB);
+    if (contract) record.ccnlId = contract.id;
+  }
+  return record;
+}
 const Store = {
   data: { records: [], customCcnl: [], voiceAliases: [], layoutProfiles: [] },
   load() {
+    let raw = null;
     try {
-      const d = JSON.parse(localStorage.getItem(STORE_KEY));
+      raw = localStorage.getItem(STORE_KEY);
+      const d = JSON.parse(raw);
+      if (raw && !(d && Array.isArray(d.records))) throw new Error('archivio in un formato sconosciuto');
       if (d && Array.isArray(d.records)) {
         this.data = Object.assign(this.data, d);
         delete this.data.prefs; // migrazione: la vecchia modalità semplificata non esiste più
         this.data.voiceAliases = Array.isArray(d.voiceAliases) ? d.voiceAliases : [];
         this.data.layoutProfiles = Array.isArray(d.layoutProfiles) ? d.layoutProfiles : [];
-        this.data.records = this.data.records.map(record => {
-          record.documento = record.documento || { tipo: 'ordinario' };
-          Parser.ripulisciRecord(record);
-          if (!record.ccnlId) {
-            const contract = Parser.trovaCcnl(record, CCNL_DB);
-            if (contract) record.ccnlId = contract.id;
-          }
-          return record;
-        });
+        this.data.records = this.data.records.map(aggiornaRecord);
       }
-    } catch (e) { /* dati corrotti: si riparte */ }
+    } catch (e) {
+      // Archivio illeggibile: si riparte da vuoto, ma l'originale viene messo da parte
+      // prima che il prossimo salvataggio lo sovrascriva. Si scarica da Backup.
+      console.warn('Archivio non leggibile:', e);
+      this.data = { records: [], customCcnl: [], voiceAliases: [], layoutProfiles: [] };
+      if (raw) try { localStorage.setItem(STORE_RESCUE_KEY, raw); } catch (error) { /* spazio esaurito */ }
+    }
   },
-  save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { toast('Salvataggio non riuscito: spazio esaurito? Esporta i dati.'); } },
+  save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); return true; } catch (e) {
+      toast('Non sono riuscito a salvare: la memoria del browser è piena o bloccata. Esporta un backup dal menu ⋯.');
+      return false;
+    }
+  },
+  rescued() { try { return localStorage.getItem(STORE_RESCUE_KEY); } catch (e) { return null; } },
 };
 function allCcnl() { return [...(Store.data.customCcnl || []).map(reviveCustom), ...CCNL_DB]; }
 function reviveCustom(c) { return Object.assign({}, c, { match: (c.matchSrc || []).map(s => { try { return new RegExp(s, 'i'); } catch (e) { return /$^/; } }) }); }
@@ -1538,10 +1556,11 @@ function salvaRecord(r, options = {}) {
   r.meta.importedAt = new Date().toISOString();
   const i = Store.data.records.findIndex(x => x.id === r.id);
   if (i >= 0) Store.data.records[i] = r; else Store.data.records.push(r);
-  Store.save();
+  ultimoSalvataggioRiuscito = Store.save();
   return true;
 }
 
+let ultimoSalvataggioRiuscito = true;
 function completaSalvataggio(r) {
   draft = null;
   currentDetailId = r.id;
@@ -1549,7 +1568,7 @@ function completaSalvataggio(r) {
   renderRiassunto(r.id);
   renderDettaglio(r.id);
   showView('riassunto');
-  toast('Busta salvata nella cronologia (solo su questo dispositivo).');
+  if (ultimoSalvataggioRiuscito) toast('Busta salvata, solo su questo dispositivo.');
 }
 
 function salvaDraft() {
@@ -2218,6 +2237,8 @@ function renderImpostazioni() {
       <button class="danger" id="btn-wipe">Cancella tutti i dati</button>
     </div>
     <p class="muted small">L’export contiene le buste in chiaro: trattalo come un documento riservato.</p>
+    ${Store.rescued() ? `<div class="btnrow"><button class="ghost" id="btn-rescue">Scarica l’archivio danneggiato</button></div>
+    <p class="muted small">Un vecchio archivio non si apriva più: ne ho tenuto una copia, così i dati non vanno persi.</p>` : ''}
   </div>
   <div class="card"><h2>Aiuta il parser senza inviare il PDF</h2>
     <p>Le correzioni vengono ricordate solo su questo dispositivo. Il pacchetto per contribuire rimuove identità e file, cancella gli estratti testuali e trasforma gli importi mantenendo le relazioni matematiche.</p>
@@ -2249,6 +2270,8 @@ function renderImpostazioni() {
   $('#btn-export').addEventListener('click', () => {
     downloadJson('bustachiara-backup-' + new Date().toISOString().slice(0, 10) + '.json', Store.data);
   });
+  const rescue = $('#btn-rescue');
+  if (rescue) rescue.addEventListener('click', () => downloadFile('bustachiara-archivio-danneggiato.txt', Store.rescued(), 'text/plain'));
   $('#btn-export-fixtures').addEventListener('click', () => {
     if (!Store.data.records.length && !(Store.data.voiceAliases || []).length && !(Store.data.layoutProfiles || []).length) { toast('Non ci sono ancora correzioni o buste da esportare.'); return; }
     openContributionPreview();
@@ -2261,7 +2284,7 @@ function renderImpostazioni() {
       if (!d || !Array.isArray(d.records)) throw new Error('formato non valido');
       const ids = new Set(Store.data.records.map(r => r.id));
       let n = 0;
-      for (const r of d.records) if (!ids.has(r.id)) { Store.data.records.push(r); n++; }
+      for (const r of d.records) if (r && r.id && !ids.has(r.id)) { Store.data.records.push(aggiornaRecord(r)); ids.add(r.id); n++; }
       Store.data.customCcnl = [...(Store.data.customCcnl || []), ...((d.customCcnl || []).filter(c => !(Store.data.customCcnl || []).some(x => x.id === c.id)))];
       for (const alias of d.voiceAliases || []) {
         if (!(Store.data.voiceAliases || []).some(existing => existing.software === alias.software && existing.key === alias.key)) Store.data.voiceAliases.push(alias);
@@ -2271,13 +2294,19 @@ function renderImpostazioni() {
         if (!current) Store.data.layoutProfiles.push(profile);
         else if ((profile.samples || 0) > (current.samples || 0)) Store.data.layoutProfiles[Store.data.layoutProfiles.indexOf(current)] = profile;
       }
-      Store.save(); renderImporta(); renderImpostazioni();
-      toast(`Import completato: ${n} buste aggiunte.`);
-    } catch (err) { toast('Backup non valido: ' + err.message); }
+      const salvato = Store.save();
+      renderImporta(); renderImpostazioni();
+      if (salvato) toast(n ? `Backup importato: ${n} ${n === 1 ? 'busta aggiunta' : 'buste aggiunte'}.` : 'Backup letto: le buste erano già tutte qui.');
+    } catch (err) {
+      console.warn('Backup non importato:', err);
+      toast('Questo file non è un backup di BustaChiara. Cerca un file che inizia con “bustachiara-backup”.');
+      e.target.value = '';
+    }
   });
   $('#btn-wipe').addEventListener('click', () => {
     if (!confirm('Cancellare TUTTE le buste e i CCNL personalizzati da questo dispositivo? (irreversibile senza backup)')) return;
     Store.data = { records: [], customCcnl: [], voiceAliases: [], layoutProfiles: [] }; Store.save();
+    try { localStorage.removeItem(STORE_RESCUE_KEY); } catch (e) { /* niente da togliere */ }
     renderImporta(); renderImpostazioni(); toast('Dati cancellati.');
   });
   $('#btn-cc-save').addEventListener('click', () => {
@@ -2306,8 +2335,9 @@ function renderImpostazioni() {
   }));
 }
 
-function downloadJson(name, value) {
-  const blob = new Blob([JSON.stringify(value, null, 1)], { type: 'application/json' });
+function downloadJson(name, value) { downloadFile(name, JSON.stringify(value, null, 1), 'application/json'); }
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
