@@ -455,17 +455,28 @@ let importProgress = 0;
 function importStatus(msg, frac) {
   $('#import-status').style.display = 'block';
   $('#import-msg').textContent = msg;
+  $('#import-bar').hidden = frac === 0; // lettura ferma: resta solo il messaggio
   if (frac == null) return;
   // Zero ricomincia da capo (file nuovo o errore); per il resto si va solo avanti.
   importProgress = frac === 0 ? 0 : Math.max(importProgress, frac);
   $('#import-bar').value = importProgress;
 }
 
+/* Un motivo comprensibile e un consiglio utile, al posto del testo tecnico. */
+function spiegaErroreFile(err, file) {
+  if (err.message === OCR_OFFLINE) return OCR_OFFLINE;
+  if (!file.size) return 'Il file è vuoto: scaricalo di nuovo e riprova.';
+  if (/^image\//.test(file.type)) return 'Non riesco ad aprire questa immagine: prova con una foto JPG o PNG, dritta e ben illuminata.';
+  if (/Invalid PDF|FormatError|MissingPDF/i.test(`${err.name} ${err.message}`)) return 'Il PDF è danneggiato o incompleto: scaricalo di nuovo da dove l’hai ricevuto e riprova.';
+  return 'Non sono riuscito a leggere il file: prova con un PDF più nitido o una foto dritta e ben illuminata.';
+}
+
 async function handleFile(file) {
   importProgress = 0;
+  let annullato = false;
   try {
     if (file.size > 35 * 1024 * 1024) {
-      toast('Il file supera 35 MB: prova a ridurre la scansione o usare una foto più leggera.');
+      importStatus('Il file supera 35 MB: riduci la scansione o usa una foto più leggera.', 0);
       return;
     }
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
@@ -478,7 +489,7 @@ async function handleFile(file) {
           ? 'Password sbagliata. Riprova:'
           : 'Questo PDF è protetto da password.\nInseriscila per aprirlo (non viene salvata né inviata da nessuna parte):';
         const pw = prompt(msg);
-        if (pw === null) { importStatus('Apertura annullata: PDF protetto.', 0); task.destroy(); return; }
+        if (pw === null) { annullato = true; task.destroy(); return; }
         updatePassword(pw);
       };
       const pdf = await task.promise;
@@ -534,12 +545,12 @@ async function handleFile(file) {
       record.meta.fileName = file.name;
       proponiDopoImport(record, warnings, previewPages);
     } else {
-      toast('Formato non supportato: usa PDF o immagine.');
+      importStatus('Questo tipo di file non è supportato: scegli un PDF o una foto.', 0);
     }
   } catch (err) {
+    if (annullato) { importStatus('Questo PDF è protetto e serve la password. Quando ce l’hai, sceglilo di nuovo.', 0); return; }
     console.error(err);
-    importStatus('Errore: ' + err.message, 0);
-    toast(err.message === OCR_OFFLINE ? OCR_OFFLINE : 'Non sono riuscito a leggere il file: prova con un PDF più nitido o una foto dritta e ben illuminata.');
+    importStatus(spiegaErroreFile(err, file), 0);
   }
 }
 function pageNeedsOcr(items) {
