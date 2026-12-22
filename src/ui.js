@@ -1697,14 +1697,15 @@ function calcoloHTML(parts) {
 function saldoRateo(record, key) {
   const r = record.ratei && record.ratei[key];
   if (!r || r.saldo == null) return null;
-  return { saldo: r.saldo, unita: isOre(r.unita) ? 'ore' : 'giorni' };
+  // Se il cedolino non scrive l'unità non la si indovina: 50 ore non sono 50 giorni.
+  return { saldo: r.saldo, unita: isOre(r.unita) ? 'ore' : isGiorni(r.unita) ? 'giorni' : '' };
 }
 function rimanenteVoce(v, record) {
   const nome = nomeSemplice(v);
   const key = nome === 'Ferie usate' ? 'ferie' : nome === 'Permessi usati' ? 'permessi' : null;
   const saldo = key && saldoRateo(record, key);
   if (!saldo) return '';
-  return `Ti restano ancora ${fmtQta(saldo.saldo)} ${saldo.unita} di ${key === 'ferie' ? 'ferie' : 'permesso'}`;
+  return `Ti restano ancora ${fmtQta(saldo.saldo)} ${saldo.unita ? `${saldo.unita} ` : ''}di ${key === 'ferie' ? 'ferie' : 'permesso'}`;
 }
 
 /* Ferie o permessi usati nel mese, letti dalle voci (ore o giorni). */
@@ -1897,7 +1898,7 @@ function renderRiassunto(id) {
   const ferie = saldoRateo(r, 'ferie'), permessi = saldoRateo(r, 'permessi');
   const tfr = tfrSemplice(r);
   const frasi = meseInTreFrasi(r, findings);
-  const tile = (title, saldo, usato) => saldo ? `<div class="tile"><span class="muted">${title}</span><b>${fmtQta(saldo.saldo)} ${saldo.unita}</b><span class="muted">ancora da usare</span>${usato ? `<span class="tile-note">Questo mese ne hai usate ${usato}</span>` : ''}</div>` : '';
+  const tile = (title, saldo, usato) => saldo ? `<div class="tile"><span class="muted">${title}</span><b>${fmtQta(saldo.saldo)} ${saldo.unita}</b><span class="muted">${saldo.unita ? 'ancora da usare' : 'ancora da usare. Il cedolino non dice se sono ore o giorni'}</span>${usato ? `<span class="tile-note">Questo mese ne hai usate ${usato}</span>` : ''}</div>` : '';
   el.innerHTML = `
     ${selettorePeriodo(r, 'riassunto')}
     <section class="hero">

@@ -180,7 +180,7 @@ function eseguiControlli(rec, ccnl, storico = []) {
       if (atteseOre != null && rec.ratei.ferie.saldo > atteseOre * 1.5) {
         add('info', 'Ferie', `Hai ${fmtEur(rec.ratei.ferie.saldo, 1)} ore di ferie accumulate`, 'Il saldo supera circa una annualità e mezza: pianifica il riposo e verifica la conversione col tuo orario contrattuale.', null, ['normattiva']);
       }
-    } else {
+    } else if (/^(?:GG|GIORNI|G|GIORNO)$/i.test(rec.ratei.ferie.unita || '')) {
       if (rate >= attesiGiorni - 1.5) add('ok', 'Ferie', `Maturazione ferie in linea (~${fmtEur(rate, 1)} gg/anno)`, `CCNL ${ccnl.nome}: ${attesiGiorni} giorni/anno. Minimo di legge: 4 settimane (D.lgs. 66/2003).`, null, ['normattiva']);
       else add('warn', 'Ferie', `Ferie che maturano poco: ~${fmtEur(rate, 1)} gg/anno`, `Il tuo CCNL ne prevede ${attesiGiorni}. Se sei part-time o assunto in corso d’anno può essere normale; altrimenti chiedi. ${ccnl.ferie && ccnl.ferie.verificato === false ? '(Valore CCNL da verificare sul testo.)' : ''}`, null, ['cnel', 'normattiva']);
       if (rec.ratei.ferie.saldo > attesiGiorni * 1.5) add('info', 'Ferie', `Hai ${fmtEur(rec.ratei.ferie.saldo, 1)} giorni di ferie accumulati`, 'Oltre una annualità e mezza di residuo: le ferie servono a riposare e per legge 2 settimane l’anno vanno godute. Pianificale.', null, ['normattiva']);
