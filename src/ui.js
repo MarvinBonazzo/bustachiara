@@ -231,7 +231,10 @@ function closeInfo() {
   });
   if (focusBeforePopover && typeof focusBeforePopover.focus === 'function') focusBeforePopover.focus();
 }
-function iBtn(key) { return `<button class="ibtn" data-info="${esc(key)}" title="Cosa significa?" aria-label="Spiegazione di ${esc(key)}">i</button>`; }
+const nomeInfo = key => (GLOSSARIO[key] || {}).nome || key;
+function iBtn(key) { return `<button type="button" class="ibtn" data-info="${esc(key)}" title="Cosa significa?" aria-label="Spiegazione di ${esc(nomeInfo(key))}">i</button>`; }
+/* Dentro una sezione che si apre: un pulsante nel titolo non si raggiunge bene da tastiera. */
+function infoLink(key) { return `<button type="button" class="info-link" data-info="${esc(key)}">Cosa significa “${esc(nomeInfo(key))}”?</button>`; }
 let detailVoci = []; // voci del record mostrato in Dettaglio, per i popup
 function vociInfoHtml(v) {
   const s = spiegaVoce(v);
@@ -445,6 +448,7 @@ function renderImporta() {
   const last = recSorted().slice(-1)[0];
   $('#view-importa').innerHTML = `
   <div class="home">
+    <h1 class="sr-only">BustaChiara: la tua busta paga, spiegata</h1>
     <div id="dropzone" role="button" tabindex="0" aria-describedby="dropzone-help">
       <span class="dz-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
       <b>Carica la busta paga</b>
@@ -1278,7 +1282,7 @@ function sourceViewerHtml() {
   if (!draft.previewPages || !draft.previewPages.length) return '';
   return `<aside class="document-viewer" aria-label="Documento originale">
     <div class="document-viewer-head"><div><b>Documento originale</b><p id="source-location">Premi ⌖ accanto a un campo o a una voce.</p></div><span class="privacy-local">Solo in memoria</span></div>
-    <div class="document-pages">${draft.previewPages.map((src, page) => `<div class="document-page" data-page="${page}">
+    <div class="document-pages" tabindex="0" role="group" aria-label="Pagine del documento, scorrevoli">${draft.previewPages.map((src, page) => `<div class="document-page" data-page="${page}">
       <div class="document-sheet"><img src="${src}" alt="Pagina ${page + 1} del documento"><span class="source-highlight" hidden></span></div>
       <span class="page-number">Pagina ${page + 1}</span>
     </div>`).join('')}</div>
@@ -1308,7 +1312,7 @@ function showSourceEvidence(evidence) {
   setTimeout(() => page.classList.remove('source-active'), 900);
   const pages = $('.document-pages', $('#view-verifica'));
   if (pages) pages.scrollTo({ top: Math.max(0, page.offsetTop - (pages.clientHeight - page.offsetHeight) / 2), behavior: 'smooth' });
-  if (matchMedia('(max-width: 640px)').matches) $('.document-viewer', $('#view-verifica')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (matchMedia('(max-width: 960px)').matches) $('.document-viewer', $('#view-verifica')).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderVerifica() {
@@ -1365,7 +1369,7 @@ function renderVerifica() {
           <tbody></tbody>
         </table></div>
         <div class="btnrow"><button class="ghost" id="btn-add-voce">+ Aggiungi voce</button></div>`, false)}
-      ${gruppo('', `Contratto ${iBtn('ccnl')}`, subDubbi(contractDubbi, r.ccnlId ? esc((ccnlById(r.ccnlId) || {}).nome || 'Riconosciuto') : 'Non riconosciuto'), `
+      ${gruppo('', 'Contratto', subDubbi(contractDubbi, r.ccnlId ? esc((ccnlById(r.ccnlId) || {}).nome || 'Riconosciuto') : 'Non riconosciuto'), `${infoLink('ccnl')}
         <div class="grid">
           <label class="field">Tipo di busta<select id="f-doc-type">${Object.entries(TIPO_CEDOLINO).map(([value, label]) => `<option value="${value}" ${tipoCedolino(r) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
           <label class="field">Contratto (CCNL)<select id="f-ccnl"><option value="">— non identificato —</option>${ccnlOpts}</select></label>
@@ -1376,7 +1380,7 @@ function renderVerifica() {
       ${FIELD_GROUPS.map(g => {
         const n = dubbi(g.fields);
         const filled = g.fields.filter(([k]) => getPath(r, k) != null && getPath(r, k) !== '').length;
-        return gruppo('', `${esc(g.titolo)} ${g.info ? iBtn(g.info) : ''}`, subDubbi(n, filled ? `${filled} ${filled === 1 ? 'dato letto' : 'dati letti'}` : 'Nessun dato letto'), `<div class="grid">${g.fields.map(fieldHTML).join('')}</div>`, n > 0);
+        return gruppo('', esc(g.titolo), subDubbi(n, filled ? `${filled} ${filled === 1 ? 'dato letto' : 'dati letti'}` : 'Nessun dato letto'), `${g.info ? infoLink(g.info) : ''}<div class="grid">${g.fields.map(fieldHTML).join('')}</div>`, n > 0);
       }).join('')}
     </div>
     <div class="verify-actions">
@@ -1425,7 +1429,7 @@ function renderVerifica() {
   verifyView.addEventListener('focusin', e => {
     const path = e.target && e.target.dataset && e.target.dataset.k;
     const evidence = path && draft.record.meta.fields[path];
-    if (!matchMedia('(max-width: 640px)').matches && evidence && evidence.visualTarget === 'value') showSourceEvidence(evidence);
+    if (!matchMedia('(max-width: 960px)').matches && evidence && evidence.visualTarget === 'value') showSourceEvidence(evidence);
   });
   $('#btn-add-voce').addEventListener('click', () => { draft.record.voci.push({ codice: '', descrizione: '', base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null }); renderVociEdit(); liveQuadratura(); const campi = $$('#voci-edit input.desc'); campi[campi.length - 1].focus(); });
   $('#btn-salva').addEventListener('click', salvaDraft);
@@ -1858,7 +1862,7 @@ function meseInTreFrasi(r, findings) {
   if (findings.some(finding => finding.livello === 'alert')) frasi.push('Attenzione: c’è qualcosa che non torna, controlla in fondo a questa pagina.');
   else if (diff) {
     const causa = voceCheSpiegaIlCambio(r, diff.previous, diff.delta);
-    frasi.push(`Rispetto a ${esc(diff.label)} sono <b>${fmtEur(Math.abs(diff.delta))} € in ${diff.delta > 0 ? 'più' : 'meno'}</b>${causa ? `: la differenza maggiore è “${esc(causa.nome)}” (${causa.diff > 0 ? '+' : '−'} ${fmtEur(Math.abs(causa.diff))} €)` : ''}.`);
+    frasi.push(`Rispetto a ${esc(diff.label)} sono <b>${fmtEur(Math.abs(diff.delta))} € in ${diff.delta > 0 ? 'più' : 'meno'}</b>${causa ? `: la differenza maggiore è “${esc(causa.nome)}” (${causa.diff > 0 ? '+' : '−'}\u00a0${fmtEur(Math.abs(causa.diff))}\u00a0€)` : ''}.`);
   } else if (findings.some(finding => finding.livello === 'warn')) frasi.push('C’è qualcosa da controllare: lo trovi in fondo a questa pagina.');
   else frasi.push('I controlli automatici non hanno trovato problemi.');
   return frasi;
@@ -2048,8 +2052,8 @@ function bindDettaglioCommon(el, r) {
 }
 function ccnlInfoCard(c, r) {
   const warn = (v) => v && v.verificato === false ? ' <span class="badge dato">da verificare</span>' : '';
-  return sez(`Il tuo contratto: ${esc(c.nome)} ${iBtn('ccnl')}`,
-  `<div class="kv">
+  return sez(`Il tuo contratto: ${esc(c.nome)}`,
+  `${infoLink('ccnl')}<div class="kv">
     <div><b>Firmatari</b>${esc(c.firmatari || '—')}</div>
     <div><b>Ferie ${iBtn('ferie')}</b>${c.ferie ? c.ferie.giorni + ' gg/anno' : '—'}${warn(c.ferie)}</div>
     <div><b>ROL/permessi ${iBtn('rol')}</b>${c.rol && c.rol.ore ? c.rol.ore + ' h/anno a regime' : '—'}${warn(c.rol)}</div>
@@ -2535,7 +2539,7 @@ async function installaApp() {
 
   // popover: apertura da qualsiasi "i" e chiusura
   document.body.addEventListener('click', (e) => {
-    const b = e.target.closest('.ibtn'); if (!b) return;
+    const b = e.target.closest('.ibtn, .info-link'); if (!b) return;
     e.stopPropagation();
     if (b.dataset.vocei != null) {
       const v = detailVoci[+b.dataset.vocei];
