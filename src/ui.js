@@ -1356,7 +1356,9 @@ function renderVerifica() {
     </div>
   </div></div>`;
   renderVociEdit();
-  const verifyView = $('#view-verifica');
+  // Si ascolta il contenuto, che viene ricreato a ogni apertura, e non la schermata,
+  // che resta: così i gesti di una busta non si sommano a quelli della precedente.
+  const verifyView = $('#view-verifica > .verify-layout');
   verifyView.addEventListener('input', onVerificaInput);
   $('#f-ccnl').addEventListener('change', e => { draft.record.ccnlId = e.target.value || null; });
   $('#f-doc-type').addEventListener('change', e => { draft.record.documento.tipo = e.target.value || 'ordinario'; });
@@ -1396,13 +1398,22 @@ function renderVerifica() {
     const evidence = path && draft.record.meta.fields[path];
     if (!matchMedia('(max-width: 640px)').matches && evidence && evidence.visualTarget === 'value') showSourceEvidence(evidence);
   });
-  $('#btn-add-voce').addEventListener('click', () => { draft.record.voci.push({ codice: '', descrizione: '', base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null }); renderVociEdit(); });
+  $('#btn-add-voce').addEventListener('click', () => { draft.record.voci.push({ codice: '', descrizione: '', base: null, rifQta: null, rifUnita: '', trattenuta: null, competenza: null }); renderVociEdit(); liveQuadratura(); const campi = $$('#voci-edit input.desc'); campi[campi.length - 1].focus(); });
   $('#btn-salva').addEventListener('click', salvaDraft);
   $('#btn-annulla').addEventListener('click', () => { draft = null; navigateTo(Store.data.records.length ? 'dettaglio' : 'importa'); });
   liveQuadratura();
 }
 function renderVociEdit() {
   const tb = $('#voci-edit tbody');
+  tb.onclick = e => {
+    const b = e.target.closest('.del-voce'); if (!b) return;
+    const i = +b.closest('tr').dataset.i;
+    const [tolta] = draft.record.voci.splice(i, 1);
+    renderVociEdit(); liveQuadratura();
+    const vicina = $$('.del-voce', tb)[Math.min(i, draft.record.voci.length - 1)] || $('#btn-add-voce');
+    if (vicina) vicina.focus({ preventScroll: true });
+    toast(tolta.descrizione ? `Riga “${tolta.descrizione}” eliminata.` : 'Riga eliminata.');
+  };
   tb.innerHTML = draft.record.voci.map((v, i) => `<tr data-i="${i}">
     <td data-label="Codice"><input class="code" data-vk="codice" aria-label="Codice voce" value="${esc(v.codice || '')}"></td>
     <td data-label="Descrizione"><div class="voice-description-stack"><div class="voice-description-edit"><input class="desc" data-vk="descrizione" aria-label="Descrizione voce" value="${esc(v.descrizione || '')}">${v.meta && v.meta.visual && draft.previewPages[v.meta.visual.page] ? `<button type="button" class="source-btn" data-source-voice="${i}" aria-label="Mostra la voce nel documento">⌖</button>` : ''}</div>${v.rifTesto ? `<div class="voice-reference">Riferimento: ${esc(v.rifTesto)}</div>` : ''}<div class="voice-check" data-voice-check="${i}" hidden></div></div></td>
@@ -1414,11 +1425,6 @@ function renderVociEdit() {
     <td class="num" data-label="Competenza"><input data-vk="competenza" aria-label="Competenza" value="${v.competenza == null ? '' : esc(fmtEur(v.competenza))}"></td>
     <td class="voice-actions" data-label="Azioni"><button class="danger del-voce" title="elimina riga" aria-label="Elimina voce">×</button></td>
   </tr>`).join('');
-  tb.addEventListener('click', e => {
-    const b = e.target.closest('.del-voce'); if (!b) return;
-    const i = +b.closest('tr').dataset.i;
-    draft.record.voci.splice(i, 1); renderVociEdit(); liveQuadratura();
-  }, { once: true });
 }
 function reconciliationCheckLabel(check, record) {
   const labels = {
