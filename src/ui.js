@@ -2244,13 +2244,13 @@ function renderImpostazioni() {
     ${Store.rescued() ? `<div class="btnrow"><button class="ghost" id="btn-rescue">Scarica l’archivio danneggiato</button></div>
     <p class="muted small">Un vecchio archivio non si apriva più: ne ho tenuto una copia, così i dati non vanno persi.</p>` : ''}
   </div>
-  <div class="card"><h2>Aiuta il parser senza inviare il PDF</h2>
-    <p>Le correzioni vengono ricordate solo su questo dispositivo. Il pacchetto per contribuire rimuove identità e file, cancella gli estratti testuali e trasforma gli importi mantenendo le relazioni matematiche.</p>
-    <div class="btnrow"><button class="ghost" id="btn-export-fixtures">Controlla ed esporta fixture</button></div>
-    <p class="muted small">Correzioni apprese: <b>${(Store.data.voiceAliases || []).length}</b> · profili locali di formato: <b>${(Store.data.layoutProfiles || []).length}</b>. I profili non contengono PDF, nomi, importi o testo del cedolino.</p>
+  <div class="card"><h2>Aiuta a leggere meglio le buste, senza inviare la tua</h2>
+    <p>Le tue correzioni restano su questo dispositivo. Se vuoi contribuire al progetto puoi creare un file anonimo: senza nomi, azienda e testo del cedolino, e con importi cambiati che però continuano a tornare tra loro.</p>
+    <div class="btnrow"><button class="ghost" id="btn-export-fixtures">Prepara il file anonimo</button></div>
+    <p class="muted small">Correzioni apprese: <b>${(Store.data.voiceAliases || []).length}</b> · formati di busta riconosciuti: <b>${(Store.data.layoutProfiles || []).length}</b>. Non contengono PDF, nomi, importi o testo del cedolino.</p>
   </div>
-  <div class="card"><h2>Editor CCNL personalizzato</h2>
-    <p class="muted small">Copia i valori dal testo del tuo CCNL (archivio CNEL o sindacati) e avrai i controlli su misura.</p>
+  <div class="card"><h2>Aggiungi il tuo contratto (CCNL)</h2>
+    <p class="muted small">Serve solo se il tuo contratto non è tra quelli riconosciuti. Copia i valori dal testo ufficiale (archivio CNEL o sindacati) e avrai i controlli su misura.</p>
     <div class="grid">
       <label class="field">Nome contratto<input id="cc-nome" placeholder="es. CCNL Panificazione"></label>
       <label class="field">Codici CNEL (virgola)<input id="cc-cnel" placeholder="es. H123"></label>
@@ -2426,16 +2426,16 @@ function openContributionPreview() {
   const report = result.report;
   openInfo('Controllo privacy del contributo', `
     <div class="privacy-checklist">
-      <p><b>${report.fixtures}</b> fixture · <b>${report.voices}</b> voci · <b>${report.aliases}</b> correzioni locali</p>
+      <p><b>${report.fixtures}</b> ${report.fixtures === 1 ? 'busta' : 'buste'} · <b>${report.voices}</b> voci · <b>${report.aliases}</b> correzioni locali</p>
       <p>✓ Nomi, codice fiscale, azienda, identificativi e nome file rimossi.</p>
       <p>✓ Estratti testuali della pagina eliminati; restano soltanto coordinate anonime.</p>
       <p>✓ Importi trasformati con un fattore casuale mantenendo la quadratura.</p>
-      <p>${report.customDescriptions ? `⚠ Restano ${report.customDescriptions} causali proprietarie: leggile nel JSON prima di pubblicarlo.` : '✓ Nessuna causale proprietaria evidente.'}</p>
+      <p>${report.customDescriptions ? `⚠ Restano ${report.customDescriptions} descrizioni scritte dalla tua azienda: rileggile nel file prima di pubblicarlo.` : '✓ Nessuna descrizione aziendale evidente.'}</p>
     </div>
     <div class="btnrow"><button class="primary" id="confirm-fixture-export">Crea il file da controllare</button><button class="ghost" id="cancel-fixture-export">Annulla</button></div>`);
   $('#confirm-fixture-export').addEventListener('click', () => {
     downloadJson('bustachiara-fixtures-anonime-' + new Date().toISOString().slice(0, 10) + '.json', result.contribution);
-    closeInfo(); toast('Fixture creata: aprila e rileggila prima di condividerla.');
+    closeInfo(); toast('File creato: aprilo e rileggilo prima di condividerlo.');
   });
   $('#cancel-fixture-export').addEventListener('click', closeInfo);
 }
