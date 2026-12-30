@@ -14,7 +14,7 @@ const between = (start, end) => {
 
 const context = { console };
 vm.createContext(context);
-for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
+for (const file of ['lingua', 'cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
 vm.runInContext(
   'const esc = value => String(value == null ? "" : value); const recSorted = () => [];\n'
   + between('function fontiHTML', 'const TIPO_CEDOLINO')

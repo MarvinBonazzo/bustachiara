@@ -29,6 +29,7 @@ function build(out) {
     '__APP_ICON_B64__': b64(join(ROOT, 'pwa', 'icons', 'icon-192.png')),
     '/*__PDF_JS__*/': jsSafe(readFileSync(vend('pdf.min.js'), 'utf8')),
     '__PDF_WORKER_B64__': b64(vend('pdf.worker.min.js')),
+    '/*__LINGUA__*/': jsSafe(readFileSync(src('lingua.js'), 'utf8')),
     '/*__CNEL_INDEX__*/': jsSafe(readFileSync(src('cnel-index.js'), 'utf8')),
     '/*__PARSER_SECTORS__*/': jsSafe(readFileSync(src('parser-sectors.js'), 'utf8')),
     '/*__DATA__*/': jsSafe(readFileSync(src('data.js'), 'utf8')),

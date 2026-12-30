@@ -27,6 +27,7 @@ const summaryContext = {
   Parser: { calcoloVoce: () => null },
 };
 vm.createContext(summaryContext);
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), summaryContext);
 vm.runInContext(
   sourceBetween('const isOre = ', 'function testoControlloSemplice')
     + '\nthis.fns = { extraDelMese, usatoNelMese, tfrSemplice, nomeSemplice, rimanenteVoce, calcoloVoceParti, importoFirmato };',
@@ -89,8 +90,8 @@ assert.doesNotMatch(readFileSync(new URL('../src/checks.js', import.meta.url), '
 const importChoiceSource = sourceBetween('function proponiDopoImport', 'function startVerifica');
 assert.match(importChoiceSource, /classification\.inScope === false/);
 assert.match(importChoiceSource, /non lo analizzerà e non lo salverà/);
-assert.match(importChoiceSource, />Salva e analizza<\/button>/);
-assert.match(importChoiceSource, />Controlla i dati<\/button>/);
+assert.match(importChoiceSource, /id="import-save-analyze">\$\{T\('Salva e analizza', /);
+assert.match(importChoiceSource, /id="import-check-data">\$\{T\('Controlla i dati', /);
 assert.match(importChoiceSource, /completaSalvataggio\(record\)/, 'Salva e analizza deve aprire il Riassunto');
 const voiceExplanationSource = sourceBetween('function vociInfoHtml', 'function controlloUtileVoce');
 assert.match(voiceExplanationSource, /spiegazioneCompletaVoce\(v, s\)/, 'aprendo una voce deve comparire anche il motivo per cui esiste');
@@ -157,6 +158,7 @@ function createNavigationRuntime() {
     recSorted: () => [],
   };
   vm.createContext(context);
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), context);
   vm.runInContext(
     sourceBetween('/* ---------- navigazione ---------- */', '/* ============================================================\n   IMPORTA')
       + '\nthis.navigationUnderTest = { showView, restoreHistoryEntry, handleHistoryPopState };',
@@ -218,6 +220,7 @@ const profileContext = {
   getPath: (object, path) => path.split('.').reduce((value, key) => value == null ? value : value[key], object),
 };
 vm.createContext(profileContext);
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), profileContext);
 vm.runInContext(sourceBetween('function localProfileHash', 'function applicaAliasLocali')
   + '\nthis.profileFns = { imparaProfiloLayout, applicaProfiloLayout };', profileContext);
 profileContext.profileFns.imparaProfiloLayout({
@@ -246,6 +249,7 @@ assert.equal(nextUnconfirmed.meta.fields['totali.netto'].confidence, .1, 'un cam
 
 const flowContext = { Parser: { derivaIndice: () => ({}) } };
 vm.createContext(flowContext);
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), flowContext);
 vm.runInContext(
   sourceBetween('const FLOW_COLORS', 'function flussoHTML')
     + '\nthis.calcolaFlussoUnderTest = calcolaFlussoStipendio;',
@@ -277,6 +281,7 @@ const serviceWorkerContext = {
   location: { origin: 'https://example.test' },
 };
 vm.createContext(serviceWorkerContext);
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), serviceWorkerContext);
 vm.runInContext(serviceWorkerSource, serviceWorkerContext);
 let activation;
 serviceWorkerContext.handlers.activate({ waitUntil(promise) { activation = promise; } });

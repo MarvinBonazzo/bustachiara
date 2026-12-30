@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const context = vm.createContext({ console });
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), context);
 vm.runInContext(
   readFileSync(new URL('../src/data.js', import.meta.url), 'utf8')
     + '\nthis.DataExplanationsUnderTest = { FONTI, FISCO, VOCI_CODICI, VOCI_PATTERN, completaSpiegazioneVoce, classificaVoce };',

@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const context = { console };
 vm.createContext(context);
-for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data']) {
+for (const file of ['lingua', 'cnel-index', 'parser-sectors', 'parser', 'data']) {
   vm.runInContext(readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8'), context);
 }
 vm.runInContext('this.P = Parser;', context);

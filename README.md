@@ -9,6 +9,13 @@ codici fiscali e retribuzioni su ChatGPT o su altre intelligenze artificiali onl
 L'analisi avviene nel browser, sul dispositivo. Non serve un account e non esiste un server
 di BustaChiara a cui inviare il documento.
 
+L'app è in italiano e in inglese: la lingua segue il browser e si cambia dalla Home o dal menu
+**⋯**. I nomi delle righe e gli importi restano scritti come sulla busta (`1.600,00 €`) in
+tutte e due le lingue, così si confrontano a occhio con il documento.
+
+*English: BustaChiara explains Italian payslips. Open the app and choose **English** on the
+home screen, or use [this link](https://MarvinBonazzo.github.io/bustachiara/?lang=en).*
+
 > **Stato del progetto: Alpha.** BustaChiara è ancora in fase di sviluppo e alcune funzioni
 > possono cambiare o presentare errori. L'APK per Android verrà realizzato e pubblicato in
 > questo repository quando l'applicazione avrà raggiunto una stabilità ottimale. Fino ad
@@ -224,6 +231,7 @@ modificato a mano.
 | spiegare una voce o aggiornare una fonte | `src/data.js` |
 | aggiornare aliquote e soglie di un nuovo anno, con fonte | blocco `FISCO` in `src/data.js` |
 | modificare formule e controlli | `src/checks.js` |
+| tradurre un testo, il nome di una voce o un messaggio | `T('italiano', 'inglese')` nel punto in cui è scritto; nomi e messaggi del lettore in `src/lingua.js` |
 | modificare flusso e interfaccia | `src/ui.js`, `src/template.html`, `src/app.css` |
 | aggiungere un caso di regressione | `tests/fixtures/`, `tests/*.test.mjs` |
 | aggiornare l'indice CNEL | `node scripts/update-cnel.mjs` |

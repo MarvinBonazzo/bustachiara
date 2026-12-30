@@ -11,7 +11,7 @@ const between = (start, end) => {
   return ui.slice(from, to);
 };
 const context = vm.createContext({ console, archive: [] });
-for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
+for (const file of ['lingua', 'cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
 vm.runInContext(
   'const esc = value => String(value == null ? "" : value); const recSorted = () => archive; const aliasKey = value => String(value || "").toUpperCase();\n'
   + between('function fontiHTML', '/* ---------- archivio locale') + between('/* ---------- spiegazione voci', '/* ---------- navigazione')

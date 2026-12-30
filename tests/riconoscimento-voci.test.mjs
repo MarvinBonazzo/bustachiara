@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const context = vm.createContext({ console });
-for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
+for (const file of ['lingua', 'cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
 vm.runInContext('this.D = { classificaVoce, VOCI_PATTERN, normalizzaVoce, Parser };', context);
 const { classificaVoce, VOCI_PATTERN, normalizzaVoce } = context.D;
 

@@ -165,7 +165,7 @@ table.voci input.code { width: 64px; text-align: left; }
 #voci-edit tr { position: relative; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-areas: "code code description description description description description type type type" "base base reference reference unit unit deduction deduction competence competence"; gap: 9px; padding: 12px; border: 1px solid var(--sep); border-radius: 14px; background: #fbfcfb; transition: border-color .2s, box-shadow .2s; }
 #voci-edit tr.target-edit { border-color: var(--warn); box-shadow: 0 0 0 3px rgba(176,119,8,.16); }
 #voci-edit td { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 0; border: 0; text-align: left; white-space: normal; }
-#voci-edit td::before { content: attr(data-label); color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+#voci-edit td::before { content: attr(data-nome); color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 #voci-edit td[data-label="Codice"] { grid-area: code; }
 #voci-edit td[data-label="Descrizione"] { grid-area: description; }
 #voci-edit td[data-label="Tipo"] { grid-area: type; padding-right: 32px; }
@@ -205,6 +205,8 @@ table.voci input.code { width: 64px; text-align: left; }
 #import-status { width: 100%; text-align: center; }
 .home-privacy { margin: 0; color: var(--muted); font-size: 14px; text-align: center; text-wrap: balance; }
 .home-privacy svg { margin-right: 6px; vertical-align: -2px; }
+.home-number { margin: -8px 0 0; color: var(--muted); font-size: 13px; text-align: center; text-wrap: balance; }
+.home-lang { min-height: 44px; padding: 0 16px; border: 1px solid var(--sep); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .home-last { min-height: 44px; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
 
 /* ============ Riassunto ============ */
@@ -356,7 +358,7 @@ footer .license { margin-top: 10px; font-weight: 600; }
   #view-verifica table.voci tbody { display: grid; gap: 10px; }
   #view-verifica table.voci tr { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "code type" "description description" "base reference" "unit unit" "deduction competence"; gap: 8px 10px; padding: 12px; border: 1px solid var(--sep); border-radius: 14px; background: #fbfcfb; }
   #view-verifica table.voci td { display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0; text-align: left; min-width: 0; }
-  #view-verifica table.voci td::before { content: attr(data-label); color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  #view-verifica table.voci td::before { content: attr(data-nome); color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
   #view-verifica table.voci td[data-label="Descrizione"] { grid-column: 1 / -1; }
   #view-verifica table.voci td.voice-actions { align-items: flex-end; justify-content: flex-end; }
   #voci-edit td.voice-actions { position: absolute; right: 8px; top: 8px; }

@@ -18,23 +18,24 @@
 </style>
 </head>
 <body>
-<a class="skip-link" href="#main-content">Vai al contenuto</a>
+<a class="skip-link" href="#main-content" data-en="Skip to content">Vai al contenuto</a>
 <header id="topbar">
-  <a class="brand" id="brand-home" href="#importa" aria-label="BustaChiara, torna alla Home"><img class="logo" src="data:image/png;base64,__APP_ICON_B64__" alt=""><b>BustaChiara</b></a>
-  <nav id="tabs" aria-label="Sezioni della busta">
-    <button data-view="riassunto" class="tab">Riassunto</button>
-    <button data-view="dettaglio" class="tab">Voci</button>
+  <a class="brand" id="brand-home" href="#importa" aria-label="BustaChiara, torna alla Home" data-en-label="BustaChiara, back to Home"><img class="logo" src="data:image/png;base64,__APP_ICON_B64__" alt=""><b>BustaChiara</b></a>
+  <nav id="tabs" aria-label="Sezioni della busta" data-en-label="Payslip sections">
+    <button data-view="riassunto" class="tab" data-en="Summary">Riassunto</button>
+    <button data-view="dettaglio" class="tab" data-en="Items">Voci</button>
   </nav>
   <div class="menu-wrap">
-    <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="app-menu" aria-label="Altre sezioni"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="app-menu" aria-label="Altre sezioni" data-en-label="More sections"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     <div id="app-menu" hidden>
-      <button type="button" class="menu-item" data-view="importa">Carica un’altra busta</button>
-      <button type="button" class="menu-item" data-view="guida">I tuoi diritti minimi</button>
-      <button type="button" class="menu-item" data-view="consigli">Curiosità e consigli</button>
-      <button type="button" class="menu-item" data-view="impostazioni">Backup dei dati</button>
-      <button type="button" class="menu-item" data-view="progetto">Il progetto</button>
-      <button type="button" class="menu-item" id="privacy-badge">Come proteggiamo i tuoi dati</button>
-      <button type="button" class="menu-item" id="install-btn" hidden>Installa l’app</button>
+      <button type="button" class="menu-item" data-view="importa" data-en="Upload another payslip">Carica un’altra busta</button>
+      <button type="button" class="menu-item" data-view="guida" data-en="Your minimum rights">I tuoi diritti minimi</button>
+      <button type="button" class="menu-item" data-view="consigli" data-en="Good to know and tips">Curiosità e consigli</button>
+      <button type="button" class="menu-item" data-view="impostazioni" data-en="Data backup">Backup dei dati</button>
+      <button type="button" class="menu-item" data-view="progetto" data-en="The project">Il progetto</button>
+      <button type="button" class="menu-item" id="privacy-badge" data-en="How we protect your data">Come proteggiamo i tuoi dati</button>
+      <button type="button" class="menu-item" id="install-btn" hidden data-en="Install the app">Installa l’app</button>
+      <button type="button" class="menu-item" data-lingua lang="en" data-en="Italiano">English</button>
     </div>
   </div>
 </header>
@@ -51,20 +52,21 @@
 </main>
 
 <footer>
-  <p>BustaChiara aiuta a capire, ma può sbagliare: confronta sempre con il cedolino originale. Non sostituisce consulente del lavoro, CAF o sindacato. Nessun dato lascia questo dispositivo.</p>
+  <p data-en="BustaChiara helps you understand, but it can be wrong: always compare with the original payslip. It does not replace a labor consultant, a CAF (tax help center) or a union. No data leaves this device.">BustaChiara aiuta a capire, ma può sbagliare: confronta sempre con il cedolino originale. Non sostituisce consulente del lavoro, CAF o sindacato. Nessun dato lascia questo dispositivo.</p>
   <p class="license">MIT License — Copyright (c) 2026 Marvin</p>
 </footer>
 
 <div id="popover" hidden>
   <div id="popover-backdrop"></div>
   <div id="popover-card" role="dialog" aria-modal="true" aria-labelledby="popover-title" tabindex="-1">
-    <div id="popover-head"><h3 id="popover-title"></h3><button id="popover-close" aria-label="Chiudi">×</button></div>
+    <div id="popover-head"><h3 id="popover-title"></h3><button id="popover-close" aria-label="Chiudi" data-en-label="Close">×</button></div>
     <div id="popover-body"></div>
   </div>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script>/*__LINGUA__*/</script>
 <script>/*__PDF_JS__*/</script>
 <script>
 const PDF_WORKER_B64 = "__PDF_WORKER_B64__";

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const context = vm.createContext({ console });
-for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data', 'checks']) {
+for (const file of ['lingua', 'cnel-index', 'parser-sectors', 'parser', 'data', 'checks']) {
   vm.runInContext(readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8'), context);
 }
 vm.runInContext('this.D = { FISCO, FONTI, VOCI_CODICI, VOCI_PATTERN, LEGGE, CONSIGLI, GLOSSARIO, classificaVoce, annoRegole, testoAnno, settoreNota, eseguiControlli };', context);

@@ -37,6 +37,7 @@ async function run({ background, specialistFails = false }) {
     },
   };
   vm.createContext(context);
+  vm.runInContext(read('../src/lingua.js'), context);
   vm.runInContext(between('async function ocrDataMulti', '/* Converte le parole OCR') + '\nthis.run = ocrDataMulti;', context);
   const messages = [];
   const result = await context.run({}, (message, fraction) => { fractions.push(fraction); if (message !== messages.at(-1)) messages.push(message); });

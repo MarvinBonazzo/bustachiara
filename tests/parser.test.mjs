@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const context = { console };
 vm.createContext(context);
+vm.runInContext(readFileSync(new URL('../src/lingua.js', import.meta.url), 'utf8'), context);
 vm.runInContext(readFileSync(new URL('../src/cnel-index.js', import.meta.url), 'utf8'), context);
 vm.runInContext(readFileSync(new URL('../src/parser-sectors.js', import.meta.url), 'utf8') + '\nthis.SectorsUnderTest = { parserSectorForText, parserSectorVoiceHints };', context);
 vm.runInContext(readFileSync(new URL('../src/parser.js', import.meta.url), 'utf8') + '\nthis.ParserUnderTest = Parser;', context);

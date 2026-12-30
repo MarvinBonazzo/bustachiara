@@ -11,7 +11,7 @@ const between = (start, end) => {
   return ui.slice(from, to);
 };
 const context = vm.createContext({ console });
-for (const file of ['cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
+for (const file of ['lingua', 'cnel-index', 'parser-sectors', 'parser', 'data']) vm.runInContext(read(`../src/${file}.js`), context);
 vm.runInContext(
   'const esc = value => String(value == null ? "" : value); const recSorted = () => [];\n'
   + between('function fontiHTML', 'const TIPO_CEDOLINO') + between('/* ---------- spiegazione voci', '/* ---------- navigazione')
